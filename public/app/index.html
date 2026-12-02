@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Garage Café · Sistema</title>
   <meta name="theme-color" content="#1c2c8c">
-  <link rel="icon" href="/img/icono.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/tokens.css">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="../img/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/app.css">
 </head>
 <body>
   <!-- Inicio de sesión -->
@@ -22,7 +22,7 @@
       <p class="error" id="login-error" role="alert"></p>
       <button class="btn btn--primario btn--bloque" type="submit">Entrar</button>
       <p class="muted pequeno">Usuarios demo: admin@, jose@ (cajero), sebastian@ (mesero) · contraseña <code>garage123</code></p>
-      <a class="pequeno" href="/">Ver el sitio público</a>
+      <a class="pequeno" href="../">Ver el sitio público</a>
     </form>
   </section>
 
@@ -50,7 +50,8 @@
   <dialog id="modal" class="modal"><div id="modal-cuerpo"></div></dialog>
   <div id="avisos" class="avisos" aria-live="polite"></div>
 
-  <script src="/vendor/chart.js/chart.umd.min.js"></script>
-  <script src="/js/app.js" type="module"></script>
+  <script src="../vendor/chart.umd.min.js"></script>
+  <script src="../js/demo-api.js"></script>
+  <script src="../js/app.js" type="module"></script>
 </body>
 </html>

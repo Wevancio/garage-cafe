@@ -43,6 +43,12 @@ demostración**: 20 productos, 12 mesas, unos 45 días de ventas y reservas.
 | `npm run db:reset` | Borra todo y vuelve a crear la BD con los datos demo |
 | `node scripts/generar-sql.js` | Regenera el DDL de cada motor en `docs/sql/` |
 
+## Demo en GitHub Pages
+
+GitHub Pages solo sirve archivos estáticos, así que en `*.github.io` la página corre en **modo demo**: `public/js/demo-api.js` simula la API en el navegador con los mismos datos de ejemplo y las mismas reglas (roles, choques de reservas, folios, reportes, CSV). Lo que cada visitante hace se guarda solo en su navegador y se puede reiniciar desde el aviso inferior. Para probar el modo demo en local, agrega `?demo` a la URL.
+
+El flujo `.github/workflows/pages.yml` publica la carpeta `public/` en cada push a `main`. Para activarlo, en GitHub ve a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
 ## Base de datos
 
 Por defecto usa **SQLite**, que no requiere instalar nada. También funciona con **PostgreSQL**,

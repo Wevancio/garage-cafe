@@ -18,7 +18,6 @@ function crearApp() {
   }));
 
   app.use(express.static(path.join(__dirname, '..', 'public')));
-  app.use('/vendor/chart.js', express.static(path.join(__dirname, '..', 'node_modules', 'chart.js', 'dist')));
 
   app.post('/api/login', asincrono(async (req, res) => {
     const u = await login(req.body.email, req.body.password);
