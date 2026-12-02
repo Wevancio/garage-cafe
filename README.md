@@ -49,6 +49,8 @@ demostración**: 20 productos, 12 mesas, unos 45 días de ventas y reservas.
 
 GitHub Pages solo sirve archivos estáticos, así que en `*.github.io` la página corre en **modo demo**: `public/js/demo-api.js` simula la API en el navegador con los mismos datos de ejemplo y las mismas reglas (roles, choques de reservas, folios, reportes, CSV). Lo que cada visitante hace se guarda solo en su navegador y se puede reiniciar desde el aviso inferior. Para probar el modo demo en local, agrega `?demo` a la URL.
 
+Si Pages está configurado como **Deploy from a branch** (raíz de `main`), `index.html` y `app/index.html` en la raíz redirigen a `public/` para que la demo también funcione así.
+
 El flujo `.github/workflows/pages.yml` publica la carpeta `public/` en cada push a `main`. Para activarlo, en GitHub ve a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 ## Base de datos
