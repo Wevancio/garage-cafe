@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garage Café · Café de especialidad y desayunos</title>
+  <meta name="description" content="Café de especialidad y desayunos. Consulta la carta, ve las mesas libres y aparta tu mesa en línea.">
+  <meta name="theme-color" content="#f6df6e">
+  <meta property="og:title" content="Garage Café">
+  <meta property="og:description" content="Café de especialidad y desayunos. Aparta tu mesa en línea.">
+  <link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/sitio.css">
+</head>
+<body>
+  <a class="saltar" href="#reserva">Ir a apartar mesa</a>
+
+  <header class="cabecera">
+    <div class="envoltura cabecera__fila">
+      <a class="marca" href="/" aria-label="Garage Café, inicio">GARAGE<span>CAFÉ</span></a>
+      <nav aria-label="Secciones">
+        <a href="#carta">Carta</a>
+        <a href="#mesas">Mesas</a>
+        <a href="#visita">Visítanos</a>
+        <a class="cabecera__personal" href="/app/">Personal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Portada: el talonario es el formulario de reserva -->
+    <section class="portada" aria-labelledby="titulo">
+      <div class="envoltura portada__rejilla">
+        <div class="portada__texto" data-entra>
+          <h1 id="titulo">Café de especialidad y desayunos en la Narvarte</h1>
+          <p class="portada__dato"><strong>Abrimos todos los días, de 7:00 a 21:00.</strong> <span class="nota-ejemplo">Horario y zona de ejemplo</span> Espresso desde <span data-desde>$38</span>, chilaquiles, pan del día.</p>
+          <p class="portada__baja">Aparta tu mesa en la comanda: le llega al equipo en la barra en el momento, con su folio.</p>
+          <div class="libres" aria-live="polite">
+            <div class="libres__mapa" data-mapa-mini aria-hidden="true"></div>
+            <p data-libres>Consultando mesas…</p>
+          </div>
+        </div>
+
+        <div class="talonario" id="reserva" data-entra>
+          <div class="hoja hoja--canario" aria-hidden="true"></div>
+          <div class="hoja hoja--rosa" aria-hidden="true" data-copia>
+            <div class="copia" data-copia-cuerpo></div>
+          </div>
+          <form class="hoja hoja--original" data-comanda novalidate>
+            <div class="comanda__cab">
+              <span class="comanda__titulo">Comanda de reserva</span>
+              <span class="folio">Nº <span data-folio-previo>——</span></span>
+            </div>
+            <div class="renglon">
+              <label for="f-nombre">Nombre</label>
+              <input id="f-nombre" name="cliente_nombre" autocomplete="name" required maxlength="100" placeholder="¿A nombre de quién?">
+            </div>
+            <div class="renglon">
+              <label for="f-tel">Teléfono</label>
+              <input id="f-tel" name="cliente_telefono" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="Para confirmarte">
+            </div>
+            <div class="renglon renglon--doble">
+              <div>
+                <label for="f-fecha">Día</label>
+                <input id="f-fecha" name="fecha" type="date" required aria-describedby="f-fecha-palabras">
+                <small class="fecha-palabras" id="f-fecha-palabras" data-fecha-palabras></small>
+              </div>
+              <div>
+                <label for="f-hora">Hora</label>
+                <select id="f-hora" name="hora" required></select>
+              </div>
+            </div>
+            <div class="renglon renglon--doble">
+              <div>
+                <span class="etiqueta" id="l-personas">Personas</span>
+                <div class="contador" role="group" aria-labelledby="l-personas">
+                  <button type="button" data-menos aria-label="Una persona menos">−</button>
+                  <output name="personas_vista" data-personas>2</output>
+                  <button type="button" data-mas aria-label="Una persona más">+</button>
+                </div>
+                <input type="hidden" name="personas" value="2">
+              </div>
+              <div>
+                <label for="f-zona">Zona</label>
+                <select id="f-zona" name="zona">
+                  <option value="">Cualquiera</option>
+                  <option>Interior</option>
+                  <option>Terraza</option>
+                  <option>Barra</option>
+                </select>
+              </div>
+            </div>
+            <div class="renglon">
+              <label for="f-notas">Notas</label>
+              <input id="f-notas" name="notas" maxlength="200" placeholder="Cumpleaños, silla para bebé…">
+            </div>
+            <p class="comanda__estado" data-estado aria-live="polite"></p>
+            <button class="boton boton--tinta" type="submit">Apartar mesa</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. La carta, desde el mismo catálogo del punto de venta -->
+    <section class="carta" id="carta" aria-labelledby="t-carta">
+      <div class="envoltura">
+        <div class="seccion__cab">
+          <h2 id="t-carta">La carta de hoy</h2>
+          <p>Lo que hay en la barra ahora mismo. Precios en pesos.</p>
+        </div>
+        <div class="carta__columnas" data-carta>
+          <p class="cargando">Cargando la carta…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. El plano de mesas, en vivo -->
+    <section class="mesas" id="mesas" aria-labelledby="t-mesas">
+      <div class="envoltura mesas__rejilla">
+        <div class="seccion__cab">
+          <h2 id="t-mesas">Doce mesas: interior, terraza y barra</h2>
+          <p>Así está el salón ahora. Cada reserva aparta su mesa hora y media, y nadie más puede tomarla en ese rato.</p>
+          <a class="boton boton--tinta" href="#reserva">Apartar mesa</a>
+        </div>
+        <div class="plano" data-plano aria-label="Plano de mesas"></div>
+      </div>
+    </section>
+
+    <!-- 4. Visita -->
+    <section class="visita" id="visita" aria-labelledby="t-visita">
+      <div class="envoltura">
+        <h2 id="t-visita" class="visita__calle">Calle Pitágoras,<br>Narvarte</h2>
+        <div class="visita__fila">
+          <dl class="horario">
+            <div><dt>Todos los días</dt><dd>7:00 – 21:00</dd></div>
+            <div><dt>Última reserva</dt><dd>19:30</dd></div>
+          </dl>
+          <p class="visita__nota">Dirección y horario de ejemplo: Garage Café es un proyecto escolar del Equipo 1 (José, Sebastián y Edgardo).</p>
+          <a class="boton boton--canario" href="#reserva">Apartar mesa</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="envoltura pie__fila">
+      <span class="marca marca--chica">GARAGE<span>CAFÉ</span></span>
+      <span>Proyecto académico · 2026</span>
+      <a href="/app/">Acceso del personal</a>
+    </div>
+  </footer>
+
+  <script src="/js/sitio.js" type="module"></script>
+</body>
+</html>

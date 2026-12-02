@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Garage Café · Sistema</title>
+  <meta name="theme-color" content="#1c2c8c">
+  <link rel="icon" href="/img/icono.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- Inicio de sesión -->
+  <section id="vista-login" class="login" hidden>
+    <form id="form-login" class="login__hoja" autocomplete="on">
+      <div class="login__cab"><span class="marca">GARAGE<span>CAFÉ</span></span><span class="folio">Personal</span></div>
+      <h1>Entrar al sistema</h1>
+      <p class="muted">Punto de venta, mesas, reservas y reportes.</p>
+      <label>Correo<input name="email" type="email" required autocomplete="username" value="admin@garagecafe.mx"></label>
+      <label>Contraseña<input name="password" type="password" required autocomplete="current-password" value="garage123"></label>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="btn btn--primario btn--bloque" type="submit">Entrar</button>
+      <p class="muted pequeno">Usuarios demo: admin@, jose@ (cajero), sebastian@ (mesero) · contraseña <code>garage123</code></p>
+      <a class="pequeno" href="/">Ver el sitio público</a>
+    </form>
+  </section>
+
+  <!-- Aplicación -->
+  <div id="vista-app" class="app" hidden>
+    <aside class="lateral" id="lateral">
+      <a class="marca marca--clara" href="#/tablero">GARAGE<span>CAFÉ</span></a>
+      <nav id="menu" class="menu" aria-label="Principal"></nav>
+      <div class="lateral__pie">
+        <div id="usuario-actual" class="usuario"></div>
+        <button class="btn btn--lateral btn--bloque" id="btn-salir">Cerrar sesión</button>
+      </div>
+    </aside>
+    <div class="velo" id="velo" hidden></div>
+    <div class="principal">
+      <header class="barra">
+        <button class="btn btn--icono solo-movil" id="btn-menu" aria-label="Abrir menú" aria-expanded="false"></button>
+        <h1 id="titulo-vista">Tablero</h1>
+        <div id="acciones-vista" class="barra__acciones"></div>
+      </header>
+      <main id="contenido" class="contenido"></main>
+    </div>
+  </div>
+
+  <dialog id="modal" class="modal"><div id="modal-cuerpo"></div></dialog>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+
+  <script src="/vendor/chart.js/chart.umd.min.js"></script>
+  <script src="/js/app.js" type="module"></script>
+</body>
+</html>

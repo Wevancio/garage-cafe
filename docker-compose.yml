@@ -1,0 +1,59 @@
+# Levanta la app con el motor de base de datos que elijas (perfiles):
+#   docker compose --profile sqlite up        → SQLite en un volumen (sin servidor de BD)
+#   docker compose --profile postgres up      → PostgreSQL 16
+#   docker compose --profile mysql up         → MySQL 8
+#   docker compose --profile sqlserver up     → SQL Server 2022 (crea la BD garage_cafe antes; ver docs/BASES_DE_DATOS.md)
+x-app: &app
+  build: .
+  ports: ["3000:3000"]
+  environment: &env
+    SESSION_SECRET: cambia-este-secreto
+    TZ: America/Mexico_City
+
+services:
+  app-sqlite:
+    <<: *app
+    profiles: [sqlite]
+    environment: { <<: *env, DB_CLIENT: sqlite, DB_FILE: /app/data/garage_cafe.sqlite }
+    volumes: [sqlite-data:/app/data]
+
+  app-postgres:
+    <<: *app
+    profiles: [postgres]
+    environment: { <<: *env, DB_CLIENT: pg, DATABASE_URL: "postgres://garage:garage@postgres:5432/garage_cafe" }
+    depends_on: { postgres: { condition: service_healthy } }
+  postgres:
+    image: postgres:16-alpine
+    profiles: [postgres]
+    environment: { POSTGRES_USER: garage, POSTGRES_PASSWORD: garage, POSTGRES_DB: garage_cafe }
+    ports: ["5432:5432"]
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "garage"], interval: 5s, retries: 10 }
+
+  app-mysql:
+    <<: *app
+    profiles: [mysql]
+    environment: { <<: *env, DB_CLIENT: mysql, DB_HOST: mysql, DB_PORT: "3306", DB_USER: garage, DB_PASSWORD: garage, DB_NAME: garage_cafe }
+    depends_on: { mysql: { condition: service_healthy } }
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql]
+    environment: { MYSQL_DATABASE: garage_cafe, MYSQL_USER: garage, MYSQL_PASSWORD: garage, MYSQL_ROOT_PASSWORD: root }
+    ports: ["3306:3306"]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck: { test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"], interval: 5s, retries: 20 }
+
+  app-sqlserver:
+    <<: *app
+    profiles: [sqlserver]
+    environment: { <<: *env, DB_CLIENT: mssql, DB_HOST: sqlserver, DB_PORT: "1433", DB_USER: sa, DB_PASSWORD: "Garage_Cafe_2026", DB_NAME: garage_cafe }
+    depends_on: [sqlserver]
+    restart: on-failure
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: [sqlserver]
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Garage_Cafe_2026" }
+    ports: ["1433:1433"]
+    volumes: [mssql-data:/var/opt/mssql]
+
+volumes: { sqlite-data: {}, pg-data: {}, mysql-data: {}, mssql-data: {} }

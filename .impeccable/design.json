@@ -1,0 +1,661 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T02:29:12+00:00",
+  "title": "Design System: Garage Café",
+  "extensions": {
+    "colorMeta": {
+      "hoja": {
+        "role": "neutral",
+        "displayName": "Hoja original",
+        "canonical": "oklch(99.1% 0.005 95)",
+        "tonalRamp": [
+          "oklch(15% 0.002 95)",
+          "oklch(27% 0.003 95)",
+          "oklch(39% 0.004 95)",
+          "oklch(51% 0.005 95)",
+          "oklch(63% 0.005 95)",
+          "oklch(75% 0.004 95)",
+          "oklch(86% 0.003 95)",
+          "oklch(95% 0.002 95)"
+        ]
+      },
+      "hoja-2": {
+        "role": "neutral",
+        "displayName": "Hoja usada",
+        "canonical": "oklch(96.0% 0.008 99)",
+        "tonalRamp": [
+          "oklch(15% 0.003 99)",
+          "oklch(27% 0.005 99)",
+          "oklch(39% 0.006 99)",
+          "oklch(51% 0.008 99)",
+          "oklch(63% 0.007 99)",
+          "oklch(75% 0.006 99)",
+          "oklch(86% 0.004 99)",
+          "oklch(95% 0.003 99)"
+        ]
+      },
+      "rosa": {
+        "role": "secondary",
+        "displayName": "Rosa copia",
+        "canonical": "oklch(88.7% 0.042 11)",
+        "tonalRamp": [
+          "oklch(15% 0.018 11)",
+          "oklch(27% 0.025 11)",
+          "oklch(39% 0.032 11)",
+          "oklch(51% 0.039 11)",
+          "oklch(63% 0.037 11)",
+          "oklch(75% 0.030 11)",
+          "oklch(86% 0.023 11)",
+          "oklch(95% 0.018 11)"
+        ]
+      },
+      "rosa-2": {
+        "role": "secondary",
+        "displayName": "Rosa profundo",
+        "canonical": "oklch(84.1% 0.058 10)",
+        "tonalRamp": [
+          "oklch(15% 0.024 10)",
+          "oklch(27% 0.034 10)",
+          "oklch(39% 0.045 10)",
+          "oklch(51% 0.055 10)",
+          "oklch(63% 0.051 10)",
+          "oklch(75% 0.041 10)",
+          "oklch(86% 0.032 10)",
+          "oklch(95% 0.024 10)"
+        ]
+      },
+      "canario": {
+        "role": "secondary",
+        "displayName": "Canario",
+        "canonical": "oklch(90.0% 0.135 98)",
+        "tonalRamp": [
+          "oklch(15% 0.057 98)",
+          "oklch(27% 0.080 98)",
+          "oklch(39% 0.104 98)",
+          "oklch(51% 0.127 98)",
+          "oklch(63% 0.120 98)",
+          "oklch(75% 0.096 98)",
+          "oklch(86% 0.074 98)",
+          "oklch(95% 0.057 98)"
+        ]
+      },
+      "canario-2": {
+        "role": "secondary",
+        "displayName": "Canario profundo",
+        "canonical": "oklch(86.5% 0.153 97)",
+        "tonalRamp": [
+          "oklch(15% 0.064 97)",
+          "oklch(27% 0.091 97)",
+          "oklch(39% 0.117 97)",
+          "oklch(51% 0.144 97)",
+          "oklch(63% 0.135 97)",
+          "oklch(75% 0.108 97)",
+          "oklch(86% 0.084 97)",
+          "oklch(95% 0.064 97)"
+        ]
+      },
+      "carbon": {
+        "role": "primary",
+        "displayName": "Azul papel carbón",
+        "canonical": "oklch(35.2% 0.159 269)",
+        "tonalRamp": [
+          "oklch(15% 0.066 269)",
+          "oklch(27% 0.094 269)",
+          "oklch(39% 0.122 269)",
+          "oklch(51% 0.149 269)",
+          "oklch(63% 0.140 269)",
+          "oklch(75% 0.113 269)",
+          "oklch(86% 0.087 269)",
+          "oklch(95% 0.066 269)"
+        ]
+      },
+      "carbon-2": {
+        "role": "primary",
+        "displayName": "Carbón vivo",
+        "canonical": "oklch(41.6% 0.173 270)",
+        "tonalRamp": [
+          "oklch(15% 0.072 270)",
+          "oklch(27% 0.103 270)",
+          "oklch(39% 0.133 270)",
+          "oklch(51% 0.163 270)",
+          "oklch(63% 0.153 270)",
+          "oklch(75% 0.123 270)",
+          "oklch(86% 0.095 270)",
+          "oklch(95% 0.072 270)"
+        ]
+      },
+      "carbon-suave": {
+        "role": "neutral",
+        "displayName": "Tinta tenue",
+        "canonical": "oklch(53.0% 0.105 274)",
+        "tonalRamp": [
+          "oklch(15% 0.044 274)",
+          "oklch(27% 0.062 274)",
+          "oklch(39% 0.080 274)",
+          "oklch(51% 0.098 274)",
+          "oklch(63% 0.092 274)",
+          "oklch(75% 0.074 274)",
+          "oklch(86% 0.057 274)",
+          "oklch(95% 0.044 274)"
+        ]
+      },
+      "renglon": {
+        "role": "neutral",
+        "displayName": "Renglón azul pálido",
+        "canonical": "oklch(86.6% 0.040 271)",
+        "tonalRamp": [
+          "oklch(15% 0.017 271)",
+          "oklch(27% 0.024 271)",
+          "oklch(39% 0.031 271)",
+          "oklch(51% 0.038 271)",
+          "oklch(63% 0.035 271)",
+          "oklch(75% 0.028 271)",
+          "oklch(86% 0.022 271)",
+          "oklch(95% 0.017 271)"
+        ]
+      },
+      "sello": {
+        "role": "tertiary",
+        "displayName": "Rojo sello",
+        "canonical": "oklch(52.4% 0.203 22)",
+        "tonalRamp": [
+          "oklch(15% 0.085 22)",
+          "oklch(27% 0.120 22)",
+          "oklch(39% 0.156 22)",
+          "oklch(51% 0.191 22)",
+          "oklch(63% 0.180 22)",
+          "oklch(75% 0.144 22)",
+          "oklch(86% 0.112 22)",
+          "oklch(95% 0.085 22)"
+        ]
+      },
+      "ok": {
+        "role": "semantic",
+        "displayName": "Verde OK",
+        "canonical": "oklch(48.5% 0.114 153)",
+        "tonalRamp": [
+          "oklch(15% 0.048 153)",
+          "oklch(27% 0.068 153)",
+          "oklch(39% 0.087 153)",
+          "oklch(51% 0.107 153)",
+          "oklch(63% 0.101 153)",
+          "oklch(75% 0.081 153)",
+          "oklch(86% 0.063 153)",
+          "oklch(95% 0.048 153)"
+        ]
+      },
+      "aviso": {
+        "role": "semantic",
+        "displayName": "Ámbar aviso",
+        "canonical": "oklch(50.8% 0.108 73)",
+        "tonalRamp": [
+          "oklch(15% 0.045 73)",
+          "oklch(27% 0.064 73)",
+          "oklch(39% 0.083 73)",
+          "oklch(51% 0.102 73)",
+          "oklch(63% 0.095 73)",
+          "oklch(75% 0.077 73)",
+          "oklch(86% 0.059 73)",
+          "oklch(95% 0.045 73)"
+        ]
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Superficie",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(86% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "superficie-2": {
+        "role": "neutral",
+        "displayName": "Superficie 2",
+        "canonical": "oklch(96.5% 0.008 279)",
+        "tonalRamp": [
+          "oklch(15% 0.003 279)",
+          "oklch(27% 0.005 279)",
+          "oklch(39% 0.006 279)",
+          "oklch(51% 0.008 279)",
+          "oklch(63% 0.007 279)",
+          "oklch(75% 0.006 279)",
+          "oklch(86% 0.004 279)",
+          "oklch(95% 0.003 279)"
+        ]
+      },
+      "borde": {
+        "role": "neutral",
+        "displayName": "Borde",
+        "canonical": "oklch(89.1% 0.028 275)",
+        "tonalRamp": [
+          "oklch(15% 0.012 275)",
+          "oklch(27% 0.017 275)",
+          "oklch(39% 0.021 275)",
+          "oklch(51% 0.026 275)",
+          "oklch(63% 0.025 275)",
+          "oklch(75% 0.020 275)",
+          "oklch(86% 0.015 275)",
+          "oklch(95% 0.012 275)"
+        ]
+      },
+      "borde-fuerte": {
+        "role": "neutral",
+        "displayName": "Borde fuerte",
+        "canonical": "oklch(73.1% 0.072 275)",
+        "tonalRamp": [
+          "oklch(15% 0.030 275)",
+          "oklch(27% 0.043 275)",
+          "oklch(39% 0.055 275)",
+          "oklch(51% 0.068 275)",
+          "oklch(63% 0.064 275)",
+          "oklch(75% 0.051 275)",
+          "oklch(86% 0.040 275)",
+          "oklch(95% 0.030 275)"
+        ]
+      },
+      "ok-suave": {
+        "role": "semantic",
+        "displayName": "OK suave",
+        "canonical": "oklch(94.9% 0.022 156)",
+        "tonalRamp": [
+          "oklch(15% 0.009 156)",
+          "oklch(27% 0.013 156)",
+          "oklch(39% 0.017 156)",
+          "oklch(51% 0.021 156)",
+          "oklch(63% 0.020 156)",
+          "oklch(75% 0.016 156)",
+          "oklch(86% 0.012 156)",
+          "oklch(95% 0.009 156)"
+        ]
+      },
+      "alerta-suave": {
+        "role": "semantic",
+        "displayName": "Aviso suave",
+        "canonical": "oklch(96.3% 0.048 94)",
+        "tonalRamp": [
+          "oklch(15% 0.020 94)",
+          "oklch(27% 0.028 94)",
+          "oklch(39% 0.037 94)",
+          "oklch(51% 0.045 94)",
+          "oklch(63% 0.042 94)",
+          "oklch(75% 0.034 94)",
+          "oklch(86% 0.026 94)",
+          "oklch(95% 0.020 94)"
+        ]
+      },
+      "peligro-suave": {
+        "role": "semantic",
+        "displayName": "Peligro suave",
+        "canonical": "oklch(93.6% 0.027 9)",
+        "tonalRamp": [
+          "oklch(15% 0.011 9)",
+          "oklch(27% 0.016 9)",
+          "oklch(39% 0.020 9)",
+          "oklch(51% 0.025 9)",
+          "oklch(63% 0.024 9)",
+          "oklch(75% 0.019 9)",
+          "oklch(86% 0.015 9)",
+          "oklch(95% 0.011 9)"
+        ]
+      },
+      "info-suave": {
+        "role": "semantic",
+        "displayName": "Info suave",
+        "canonical": "oklch(93.7% 0.024 278)",
+        "tonalRamp": [
+          "oklch(15% 0.010 278)",
+          "oklch(27% 0.015 278)",
+          "oklch(39% 0.019 278)",
+          "oklch(51% 0.023 278)",
+          "oklch(63% 0.022 278)",
+          "oklch(75% 0.017 278)",
+          "oklch(86% 0.013 278)",
+          "oklch(95% 0.010 278)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "h1 de la portada pública; condensada al 72%."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "h2 de sección en el sitio."
+      },
+      "folio": {
+        "displayName": "Folio",
+        "purpose": "Números de folio en rojo sello; crece en la copia rosa."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de vista en la barra de la app y de modales."
+      },
+      "title-sm": {
+        "displayName": "Title pequeño",
+        "purpose": "Encabezados de tarjeta en la app."
+      },
+      "cifra": {
+        "displayName": "Cifra",
+        "purpose": "Cifras del día, totales, número de mesa, precios."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto del sitio público (16px en móvil)."
+      },
+      "body-app": {
+        "displayName": "Body app",
+        "purpose": "Texto base de la app interna."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Etiquetas de campo, encabezados de tabla y grupos de menú, en mayúsculas."
+      }
+    },
+    "font": {
+      "family": "Archivo",
+      "source": "autoalojada: /fonts/archivo-latin.woff2 y archivo-latin-ext.woff2",
+      "weight": "100 900",
+      "stretch": "62% 125%",
+      "cssToken": "--fuente"
+    },
+    "themes": {
+      "papel-carbon": {
+        "trigger": "@media (prefers-color-scheme: dark), solo app interna",
+        "values": {
+          "fondo": "#0f1330",
+          "superficie": "#161b3f",
+          "superficie-2": "#1d2350",
+          "borde": "#2b3369",
+          "borde-fuerte": "#4a55a0",
+          "texto": "#eef0ff",
+          "muted": "#a9b0e0",
+          "primario": "#f6df6e",
+          "primario-hover": "#fbe98f",
+          "sobre-primario": "#141a46",
+          "rail": "#0a0d24",
+          "ok": "#6fd39a",
+          "ok-suave": "#143223",
+          "alerta": "#f3c95a",
+          "alerta-suave": "#33290f",
+          "peligro": "#ff6b7f",
+          "peligro-suave": "#3b1520",
+          "info": "#9fb0ff",
+          "info-suave": "#1e2760",
+          "folio-y-sello": "#ff8796"
+        },
+        "note": "El ticket y la hoja de login conservan papel hoja con tinta carbón también en oscuro."
+      }
+    },
+    "chartPalette": {
+      "claro": [
+        "#1c2c8c",
+        "#d9a400",
+        "#c41230",
+        "#5a66a8",
+        "#17713f",
+        "#e58fa0",
+        "#8a5a00",
+        "#9aa5d6"
+      ],
+      "oscuro": [
+        "#f6df6e",
+        "#9fb0ff",
+        "#ff8796",
+        "#6fd39a",
+        "#f4cfd3",
+        "#c9d2ee",
+        "#e3a84a",
+        "#7d8cff"
+      ],
+      "source": "public/js/app.js (Chart.js)"
+    },
+    "shadows": [
+      {
+        "name": "sombra-hoja",
+        "value": "0 1px 1px rgba(28,44,140,.08), 0 8px 24px -8px rgba(28,44,140,.22)",
+        "purpose": "Única sombra de objeto: hojas de papel sueltas (comanda, ticket, login, avisos)."
+      },
+      {
+        "name": "sombra-app",
+        "value": "0 1px 1px rgba(28,44,140,.06), 0 6px 18px -10px rgba(28,44,140,.28)",
+        "purpose": "Superficies flotantes de la app."
+      },
+      {
+        "name": "levante-boton",
+        "value": "0 6px 14px -8px rgba(28,44,140,.6)",
+        "purpose": "Hover del botón público, con translateY(-1px)."
+      },
+      {
+        "name": "modal",
+        "value": "0 24px 60px -12px rgba(10,13,36,.45)",
+        "purpose": "Diálogos de la app."
+      }
+    ],
+    "shapes": {
+      "perforacion": {
+        "value": "radial-gradient(circle 4px at 8px 0, #0000 98%, #000) -8px 0 / 16px 100% repeat-x",
+        "purpose": "Borde superior dentado de toda comanda, aplicado como mask."
+      }
+    },
+    "focus": [
+      {
+        "name": "foco-sello",
+        "value": "outline: 3px solid #c41230; outline-offset: 3px",
+        "purpose": "Foco del sitio (2.5px / 2px en la app)."
+      },
+      {
+        "name": "foco-sobre-carbon",
+        "value": "outline-color: #f6df6e",
+        "purpose": "Foco sobre campos carbón."
+      },
+      {
+        "name": "halo-campo",
+        "value": "box-shadow: 0 0 0 3px color-mix(in srgb, #f6df6e 70%, transparent)",
+        "purpose": "Foco de campos de la app."
+      }
+    ],
+    "motion": [
+      {
+        "name": "salida",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Curva única de salida para toda transición y entrada."
+      },
+      {
+        "name": "sello-cae",
+        "value": "260ms salida; desde rotate(-14deg) scale(1.5) opacity 0 hasta rotate(-9deg) scale(1) opacity .9; 320ms de retraso en el sitio",
+        "purpose": "Sello APARTADA / PAGADO."
+      },
+      {
+        "name": "hoja-arrancada",
+        "value": "transform 550ms salida a translateY(-115%) rotate(-5deg), opacity 400ms",
+        "purpose": "La hoja original se desprende al reservar."
+      },
+      {
+        "name": "entrada",
+        "value": "700ms salida desde translateY(14px) y opacidad 0; hojas en abanico 800ms con 180/240ms de retraso",
+        "purpose": "Entrada única de la portada al cargar."
+      },
+      {
+        "name": "presion",
+        "value": "scale(.97) en 100–120ms",
+        "purpose": "Respuesta de botones y productos al presionar."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation y transition: none",
+        "purpose": "Todo movimiento se apaga con prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sitio-movil",
+        "value": "560px"
+      },
+      {
+        "name": "app-movil",
+        "value": "760px"
+      },
+      {
+        "name": "sitio-tableta",
+        "value": "900px"
+      },
+      {
+        "name": "pos-una-columna",
+        "value": "980px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón de tinta",
+      "kind": "button",
+      "refersTo": "boton-tinta",
+      "description": "Acción principal del sitio público (Apartar mesa).",
+      "html": "<button class=\"ds-boton-tinta\">Apartar mesa</button>",
+      "css": ".ds-boton-tinta { font: 650 1rem/1 var(--fuente, Archivo, system-ui, sans-serif); min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1.5px solid var(--carbon, #1c2c8c); background: var(--carbon, #1c2c8c); color: var(--hoja, #fdfcf8); cursor: pointer; transition: transform .12s cubic-bezier(.16,1,.3,1), background-color .2s, box-shadow .2s; } .ds-boton-tinta:hover { background: var(--carbon-2, #2a3ca8); transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(28,44,140,.6); } .ds-boton-tinta:active { transform: scale(.97); box-shadow: none; } .ds-boton-tinta:focus-visible { outline: 3px solid var(--sello, #c41230); outline-offset: 3px; }"
+    },
+    {
+      "name": "Botón canario",
+      "kind": "button",
+      "refersTo": "boton-canario",
+      "description": "Acción sobre campos carbón (sección Visítanos).",
+      "html": "<div style=\"background:#1c2c8c;padding:20px\"><button class=\"ds-boton-canario\">Apartar mesa</button></div>",
+      "css": ".ds-boton-canario { font: 650 1rem/1 var(--fuente, Archivo, system-ui, sans-serif); min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1.5px solid var(--canario, #f6df6e); background: var(--canario, #f6df6e); color: var(--carbon, #1c2c8c); cursor: pointer; transition: transform .12s cubic-bezier(.16,1,.3,1); } .ds-boton-canario:hover { transform: translateY(-1px); } .ds-boton-canario:active { transform: scale(.97); } .ds-boton-canario:focus-visible { outline: 3px solid var(--canario, #f6df6e); outline-offset: 3px; }"
+    },
+    {
+      "name": "Botón de app",
+      "kind": "button",
+      "refersTo": "btn",
+      "description": "Botón secundario de la app interna.",
+      "html": "<button class=\"ds-btn\">Imprimir</button>",
+      "css": ".ds-btn { font: 600 .95rem/1 var(--fuente, Archivo, system-ui, sans-serif); min-height: 38px; padding: 0 14px; border-radius: 6px; border: 1.5px solid #9aa5d6; background: #fff; color: #1c2c8c; cursor: pointer; transition: transform .1s cubic-bezier(.16,1,.3,1), background-color .15s, border-color .15s; } .ds-btn:hover { background: #f2f3f9; border-color: #1c2c8c; } .ds-btn:active { transform: scale(.97); } .ds-btn:focus-visible { outline: 2.5px solid #c41230; outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón primario de app",
+      "kind": "button",
+      "refersTo": "btn-primario",
+      "description": "Acción principal de cada vista en la app.",
+      "html": "<button class=\"ds-btn-primario\">Nueva reserva</button>",
+      "css": ".ds-btn-primario { font: 600 .95rem/1 var(--fuente, Archivo, system-ui, sans-serif); min-height: 38px; padding: 0 14px; border-radius: 6px; border: 1.5px solid #1c2c8c; background: #1c2c8c; color: #fff; cursor: pointer; transition: transform .1s cubic-bezier(.16,1,.3,1), background-color .15s; } .ds-btn-primario:hover { background: #2a3ca8; border-color: #2a3ca8; } .ds-btn-primario:active { transform: scale(.97); } .ds-btn-primario:focus-visible { outline: 2.5px solid #c41230; outline-offset: 2px; }"
+    },
+    {
+      "name": "Renglón de comanda",
+      "kind": "input",
+      "refersTo": "campo-renglon",
+      "description": "Campo sin caja sobre línea de renglón, en comandas del sitio y del ticket.",
+      "html": "<div class=\"ds-renglon\"><label for=\"ds-n\">Nombre</label><input id=\"ds-n\" placeholder=\"¿A nombre de quién?\"></div>",
+      "css": ".ds-renglon { display: grid; gap: 2px; padding: 10px 0 8px; border-bottom: 1.5px solid #c9d2ee; background: #fdfcf8; } .ds-renglon label { font: 700 .74rem var(--fuente, Archivo, system-ui, sans-serif); text-transform: uppercase; letter-spacing: .08em; color: #5a66a8; } .ds-renglon input { font: 500 1.08rem/1.3 var(--fuente, Archivo, system-ui, sans-serif); color: #1c2c8c; background: transparent; border: 0; padding: 4px 0; min-height: 36px; caret-color: #c41230; } .ds-renglon input::placeholder { color: #5a66a8; } .ds-renglon input:focus { outline: none; } .ds-renglon:focus-within { border-bottom-color: #1c2c8c; }"
+    },
+    {
+      "name": "Campo de app",
+      "kind": "input",
+      "refersTo": "campo-app",
+      "description": "Campo de formulario en la app interna.",
+      "html": "<label class=\"ds-campo\">Mesa<input placeholder=\"Selecciona…\"></label>",
+      "css": ".ds-campo { display: grid; gap: 5px; font: 700 .78rem var(--fuente, Archivo, system-ui, sans-serif); text-transform: uppercase; letter-spacing: .06em; color: #5a66a8; } .ds-campo input { font: 450 .95rem var(--fuente, Archivo, system-ui, sans-serif); text-transform: none; letter-spacing: 0; color: #1c2c8c; background: #fff; border: 1.5px solid #d5daee; border-radius: 6px; padding: 8px 10px; min-height: 38px; } .ds-campo input:hover { border-color: #9aa5d6; } .ds-campo input:focus { outline: none; border-color: #1c2c8c; box-shadow: 0 0 0 3px color-mix(in srgb, #f6df6e 70%, transparent); }"
+    },
+    {
+      "name": "Navegación lateral",
+      "kind": "nav",
+      "refersTo": "menu-activo",
+      "description": "Barra lateral carbón de la app; ítem activo en canario.",
+      "html": "<nav class=\"ds-menu\"><span class=\"ds-menu__grupo\">Operación</span><a href=\"#\">Tablero</a><a href=\"#\" class=\"activo\">Punto de venta</a><a href=\"#\">Mesas</a></nav>",
+      "css": ".ds-menu { display: grid; gap: 2px; width: 232px; padding: 12px; background: #1c2c8c; color: #f3f4ff; font-family: var(--fuente, Archivo, system-ui, sans-serif); } .ds-menu__grupo { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; opacity: .7; padding: 14px 10px 6px; } .ds-menu a { padding: 8px 10px; border-radius: 6px; color: #f3f4ff; text-decoration: none; font-weight: 500; transition: background-color .15s; } .ds-menu a:hover { background: rgba(255,255,255,.09); } .ds-menu a.activo { background: #f6df6e; color: #1c2c8c; font-weight: 700; } .ds-menu a:focus-visible { outline: 2.5px solid #f6df6e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Sellos de estado",
+      "kind": "chip",
+      "refersTo": "etiqueta-sello",
+      "description": "Estados como sellos rectangulares con borde, nunca píldoras.",
+      "html": "<span class=\"ds-etiqueta ds-ok\">Pagado</span> <span class=\"ds-etiqueta ds-alerta\">Pendiente</span> <span class=\"ds-etiqueta ds-peligro\">Cancelado</span> <span class=\"ds-etiqueta ds-web\">Web</span>",
+      "css": ".ds-etiqueta { display: inline-block; padding: 2px 7px 1px; border: 1.5px solid currentColor; border-radius: 3px; font: 800 .7rem/1.4 var(--fuente, Archivo, system-ui, sans-serif); font-stretch: 80%; text-transform: uppercase; letter-spacing: .08em; color: #5a66a8; } .ds-ok { color: #17713f; } .ds-alerta { color: #8a5a00; } .ds-peligro { color: #c41230; } .ds-web { color: #c41230; border-style: dashed; }"
+    },
+    {
+      "name": "Tarjeta",
+      "kind": "card",
+      "refersTo": "tarjeta",
+      "description": "Contenedor plano de la app, definido por borde.",
+      "html": "<div class=\"ds-tarjeta\"><h2>Ventas de hoy</h2><p>12 pedidos cobrados</p></div>",
+      "css": ".ds-tarjeta { background: #fff; border: 1.5px solid #d5daee; border-radius: 6px; padding: 18px 20px; color: #1c2c8c; font: 400 15px/1.45 var(--fuente, Archivo, system-ui, sans-serif); } .ds-tarjeta h2 { margin: 0 0 14px; font-size: 1.12rem; font-weight: 750; font-stretch: 85%; } .ds-tarjeta p { margin: 0; }"
+    },
+    {
+      "name": "Comanda con sello",
+      "kind": "custom",
+      "refersTo": "comanda",
+      "description": "Firma del sistema: hoja perforada con folio rojo y sello girado.",
+      "html": "<div class=\"ds-comanda\"><div class=\"ds-comanda__cab\"><span>Comanda de reserva</span><span class=\"ds-folio\">Nº 000124</span></div><div class=\"ds-comanda__renglon\">Mesa 4 · 2 personas · 13:00</div><span class=\"ds-sello\">APARTADA</span></div>",
+      "css": ".ds-comanda { position: relative; width: 340px; background: #fdfcf8; color: #1c2c8c; border-radius: 4px; padding: 22px 26px 64px; font: 400 16px/1.5 var(--fuente, Archivo, system-ui, sans-serif); box-shadow: 0 1px 1px rgba(28,44,140,.08), 0 8px 24px -8px rgba(28,44,140,.22); -webkit-mask: radial-gradient(circle 4px at 8px 0, #0000 98%, #000) -8px 0 / 16px 100% repeat-x; mask: radial-gradient(circle 4px at 8px 0, #0000 98%, #000) -8px 0 / 16px 100% repeat-x; } .ds-comanda__cab { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px; border-bottom: 2px solid #1c2c8c; font-weight: 800; font-stretch: 75%; text-transform: uppercase; letter-spacing: .06em; font-size: .92rem; } .ds-folio { color: #c41230; font-stretch: 62%; font-size: 1.3rem; letter-spacing: .04em; } .ds-comanda__renglon { padding: 10px 0 8px; border-bottom: 1.5px solid #c9d2ee; } .ds-sello { position: absolute; right: 26px; bottom: 16px; padding: 4px 14px; border: 3.5px solid #c41230; border-radius: 6px; color: #c41230; font-weight: 900; font-stretch: 70%; font-size: 1.6rem; letter-spacing: .08em; transform: rotate(-9deg); opacity: .9; mix-blend-mode: multiply; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Talonario de comandas",
+    "overview": "Todo el sistema es un talonario autocopiante de cafetería: el original blanco, la copia rosa y la copia canario, escritos con una sola tinta azul de papel carbón y marcados con un sello de goma rojo. El cliente llena su reserva en una comanda de verdad y se lleva un folio sellado; el personal opera sobre los mismos folios. El estilo no decora el papel: el papel es la interfaz. Las hojas son regiones completas de color plano, los campos son renglones, los estados se sellan y los números se escriben en columnas tabulares.\n\nEl mismo mundo tiene dos registros. El **sitio público** (modo Persuadir) es expresivo y de baja densidad: campos de canario, rosa y carbón que ocupan secciones enteras, titulares condensados enormes y un talonario a escala de objeto que funciona como formulario. La **app interna** (modo Operar) reduce el talonario a lo que sirve para trabajar: barra lateral carbón, fondo hoja, densidad media-alta, controles estándar; el papel reaparece solo donde el objeto existe de verdad (el ticket del punto de venta, la hoja de inicio de sesión, los sellos de estado). La app tiene un modo oscuro, \"papel carbón\", que invierte a fondo azul noche con canario como acción primaria.\n\nSe rechaza explícitamente la página de café de categoría (foto grande, menú en tarjetas, crema y serif) y el panel gris genérico con un solo acento.",
+    "keyCharacteristics": [
+      "Una sola tinta: azul carbón para todo texto, borde y trazo; nunca negro.",
+      "Hojas autocopiantes como campos de color plano de región completa (hoja, rosa, canario).",
+      "Rojo sello reservado a estados, folios, foco y errores.",
+      "Archivo variable con eje de ancho: condensada y pesada para titulares, folios y cifras; ancho normal para texto.",
+      "Renglones, perforaciones, líneas punteadas y numeración de folio como estructura, no como adorno.",
+      "Plano por defecto; la única sombra es la de una hoja de papel sobre la mesa."
+    ],
+    "rules": [
+      {
+        "name": "La regla de la tinta única",
+        "body": "Todo lo escrito va en azul carbón o en su tinta tenue. No hay negro ni gris neutro en ninguna superficie.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla del sello",
+        "body": "El rojo sello marca estados, folios, foco y errores, y nada más. Un botón, un titular o un fondo rojo es un error del sistema.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla del papel plano",
+        "body": "Las hojas son campos de color plano que ocupan regiones completas. Sin degradados entre papeles; el único patrón permitido es el rayado de renglones.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla del ancho",
+        "body": "Condensado (62–85%) solo para titulares, folios, cifras y sellos; el texto que se lee de corrido va siempre a ancho 100%.",
+        "section": "typography"
+      },
+      {
+        "name": "La regla de la columna",
+        "body": "Todo número usa cifras tabulares (`font-variant-numeric: tabular-nums` en `body`); los precios se alinean como en una cuenta escrita.",
+        "section": "typography"
+      },
+      {
+        "name": "La regla de la hoja suelta",
+        "body": "Solo proyecta sombra lo que es una hoja de papel suelta. Tarjetas, tablas y mesas son planas y se definen con borde.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** escribir todo en azul carbón (#1c2c8c) o tinta tenue; el blanco solo como tinta sobre carbón.",
+      "**Do** usar canario, rosa y hoja como campos planos de sección completa, separados por líneas de tinta de 1.5px.",
+      "**Do** reservar el rojo sello (#c41230) para folios, sellos de estado, foco y errores.",
+      "**Do** condensar con el eje de ancho de Archivo (62–85%) los titulares, folios, cifras y sellos, y dejar el texto corrido a 100%.",
+      "**Do** dibujar los estados como sellos rectangulares con borde (3px de esquina), no como píldoras rellenas.",
+      "**Do** marcar toda comanda con la perforación superior y la línea de tinta de 2px bajo su cabecera.",
+      "**Do** usar cifras tabulares en todo número y alinear precios a la derecha.",
+      "**Do** mantener 44px de objetivo táctil en móvil y apagar toda animación con `prefers-reduced-motion`.",
+      "**Do** usar como foco un anillo rojo sello de 3px, y canario cuando el fondo es carbón."
+    ],
+    "donts": [
+      "**Don't** usar negro, gris neutro, crema ni serif: el sistema rechaza la estética de café de categoría.",
+      "**Don't** construir la carta como rejilla de tarjetas con foto; es una lista de renglones con puntos de relleno hasta el precio.",
+      "**Don't** usar el rojo sello en botones, titulares o fondos.",
+      "**Don't** dar sombra a tarjetas, tablas o mesas; solo las hojas de papel sueltas la llevan.",
+      "**Don't** convertir el panel de la app en gris genérico con un acento: barra lateral carbón, fondo hoja y canario para lo activo.",
+      "**Don't** poner etiquetas en tinta tenue sobre la copia rosa: ahí la etiqueta va en tinta plena.",
+      "**Don't** inventar datos: dirección, horario y fotos de ejemplo se dicen como tales."
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+/* Garage Café · Talonario de comandas — tokens compartidos por el sitio y la app */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Hojas del talonario */
+  --hoja: #fdfcf8;          /* original */
+  --hoja-2: #f3f2ec;        /* original, sombra de uso */
+  --rosa: #f4cfd3;          /* copia rosa */
+  --rosa-2: #eebcc2;
+  --canario: #f6df6e;       /* copia canario */
+  --canario-2: #efd24a;
+  /* Tintas */
+  --carbon: #1c2c8c;        /* azul de papel carbón: toda la tinta */
+  --carbon-2: #2a3ca8;
+  --carbon-suave: #5a66a8;  /* tinta tenue (≥4.5:1 sobre hoja) */
+  --renglon: #c9d2ee;       /* renglones del talonario */
+  --sello: #c41230;         /* sello de goma: estados y folios */
+  --ok: #17713f;
+  --aviso: #8a5a00;
+
+  --fuente: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --angosta: 72%;           /* font-stretch de titulares */
+  --radio: 6px;
+  --sombra-hoja: 0 1px 1px rgba(28, 44, 140, .08), 0 8px 24px -8px rgba(28, 44, 140, .22);
+  --salida: cubic-bezier(.16, 1, .3, 1);
+}
+
+::selection { background: var(--canario); color: var(--carbon); }
