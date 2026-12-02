@@ -15,7 +15,7 @@ async function iniciar() {
   }
   const puerto = Number(process.env.PORT || 3000);
   crearApp().listen(puerto, () => {
-    console.log(`☕ Garage Café en http://localhost:${puerto}  (BD: ${db.client.config.client})`);
+    console.log(`☕ Garage Café en http://localhost:${puerto}  (BD: ${db.client.driverName})`);
   });
 }
 

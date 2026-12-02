@@ -13,7 +13,10 @@ Aplicación web del **Equipo 1** (José, Sebastián y Edgardo) basada en el plan
 
 ## Inicio rápido
 
-Requisitos: **Node.js 18 o superior**.
+Requisitos: **Node.js 22.13 o superior**.
+
+> **Windows:** si PowerShell dice que «la ejecución de scripts está deshabilitada», usa `npm.cmd install` y `npm.cmd start`, o ejecuta una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+> Si `better-sqlite3` no se puede compilar (pide Python o Visual Studio), no pasa nada: es opcional y el sistema usa el SQLite integrado en Node (`node:sqlite`).
 
 ```bash
 git clone <url-del-repositorio> garage-cafe

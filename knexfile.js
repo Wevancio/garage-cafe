@@ -5,6 +5,18 @@ const path = require('path');
 
 const client = (process.env.DB_CLIENT || 'sqlite').toLowerCase();
 
+// ¿Está disponible el módulo nativo better-sqlite3? (se puede forzar el integrado con SQLITE_DRIVER=node)
+function sqliteNativo() {
+  if (process.env.SQLITE_DRIVER === 'node') return false;
+  try {
+    const Database = require('better-sqlite3');
+    new Database(':memory:').close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const comunes = {
   migrations: { directory: path.join(__dirname, 'migrations') },
   seeds: { directory: path.join(__dirname, 'seeds') },
@@ -12,10 +24,11 @@ const comunes = {
 
 const configs = {
   sqlite: {
-    client: 'better-sqlite3',
+    // better-sqlite3 si se pudo instalar; si no, el SQLite integrado en Node (node:sqlite)
+    client: sqliteNativo() ? 'better-sqlite3' : require('./src/knex-node-sqlite'),
     connection: { filename: process.env.DB_FILE || path.join(__dirname, 'data', 'garage_cafe.sqlite') },
     useNullAsDefault: true,
-    pool: { afterCreate: (conn, done) => { conn.pragma('foreign_keys = ON'); done(); } },
+    pool: { afterCreate: (conn, done) => { conn.exec('PRAGMA foreign_keys = ON'); done(); } },
   },
   pg: {
     client: 'pg',
