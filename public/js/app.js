@@ -67,6 +67,8 @@ const TRAZOS = {
   reservas: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3"/>',
   reportes: '<path d="M3 3v18h18"/><path d="M7 15v2M11 10v7M15 12v5M19 6v11"/>',
   catalogo: '<path d="M4 4h12l4 4v12H4z"/><path d="M8 11h8M8 15h6"/>',
+  registro: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
   imprimir: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/>',
@@ -96,8 +98,10 @@ function construirMenu() {
   const ruta = location.hash.slice(2) || 'tablero';
   const enlaces = Object.entries(VISTAS).filter(([, v]) => !v.oculto && (!v.visible || v.visible()))
     .map(([k, v]) => `<a href="#/${k}" class="${ruta.split('/')[0] === k ? 'activo' : ''}">${ico(v.icono)}<span>${v.titulo}</span></a>`);
-  const cats = estado.catalogos.map((c) => `<a href="#/catalogo/${c.clave}" class="${ruta === `catalogo/${c.clave}` ? 'activo' : ''}">${ico('catalogo')}<span>${esc(c.titulo)}</span></a>`);
-  $('#menu').innerHTML = `<div class="menu__grupo">Operación</div>${enlaces.join('')}${cats.length ? `<div class="menu__grupo">Catálogos</div>${cats.join('')}` : ''}`;
+  const grupos = {};
+  estado.catalogos.forEach((c) => { (grupos[c.grupo || 'Catálogos'] ||= []).push(`<a href="#/catalogo/${c.clave}" class="${ruta === `catalogo/${c.clave}` ? 'activo' : ''}">${ico(c.grupo === 'Registros' ? 'registro' : 'catalogo')}<span>${esc(c.titulo)}</span></a>`); });
+  $('#menu').innerHTML = `<div class="menu__grupo">Operación</div>${enlaces.join('')}`
+    + Object.entries(grupos).map(([g, ls]) => `<div class="menu__grupo">${g === 'Registros' ? 'Registros (tablas)' : g}</div>${ls.join('')}`).join('');
 }
 
 async function navegar() {
@@ -614,73 +618,122 @@ async function repCatalogo(raiz, q) {
 }
 
 // ---------- Catálogos (CRUD genérico) ----------
+
+// ---------- Administrar tablas (CRUD genérico con búsqueda y paginación) ----------
+const aLocal = (v) => { if (!v) return ''; const d = new Date(v); return `${diaISO(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fechaCorta = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+
 async function vistaCatalogo(raiz, clave) {
   const def = estado.catalogos.find((c) => c.clave === clave);
-  if (!def) throw new Error('Catálogo no disponible para tu usuario');
+  if (!def) throw new Error('Tabla no disponible para tu usuario');
   $('#titulo-vista').textContent = def.titulo;
+  // Opciones de las llaves foráneas (si el usuario no puede leer esa tabla, se captura el id)
   const refs = {};
-  for (const c of def.campos.filter((x) => x.tipo === 'ref')) {
-    const ruta = { tipo_usuario: 'tipos-usuario', categoria: 'categorias' }[c.ref];
-    refs[c.campo] = await api(`/catalogos/${ruta}`);
-  }
-  if (def.editable) acciones(`<button class="btn btn--primario" id="nuevo">${ico('mas')} Nuevo ${esc(def.singular.toLowerCase())}</button>`).querySelector('#nuevo').addEventListener('click', () => formulario());
-  raiz.innerHTML = `<section class="tarjeta"><div class="tarjeta__cab"><input type="search" id="buscar" placeholder="Buscar…" style="max-width:280px"><span class="muted pequeno" id="conteo"></span></div><div id="tabla"></div></section>`;
+  await Promise.all(def.campos.filter((c) => c.tipo === 'ref' && c.catalogo && c.entrada !== 'numero').map(async (c) => {
+    try { refs[c.campo] = await api(`/catalogos/${c.catalogo}`); } catch { refs[c.campo] = null; }
+  }));
+  if (def.editable) acciones(`<button class="btn btn--primario" id="nuevo">${ico('mas')} Nuevo: ${esc(def.singular.toLowerCase())}</button>`).querySelector('#nuevo').addEventListener('click', () => formulario());
+  raiz.innerHTML = `<section class="tarjeta">
+    <div class="tarjeta__cab"><label class="buscador">${ico('buscar')}<input type="search" id="buscar" placeholder="Buscar en ${esc(def.titulo.toLowerCase())}…" aria-label="Buscar"></label>
+      <span class="muted pequeno" id="conteo" aria-live="polite"></span></div>
+    <div id="tabla"></div>
+    <div class="paginacion" id="paginacion"></div></section>`;
   const visibles = def.campos.filter((c) => !c.soloEscritura);
-  let filas = []; let filtro = '';
+  const num = (c) => ['dinero', 'numero'].includes(c.tipo);
+  const LIMITE = 25; let pagina = 1; let texto = ''; let filas = []; let total = 0;
+
   const valor = (f, c) => {
-    if (c.tipo === 'ref') return esc(f[`${c.campo}__etiqueta`]);
-    if (c.tipo === 'booleano') return f[c.campo] ? '<span class="etiqueta e-ok">Sí</span>' : '<span class="etiqueta">No</span>';
-    if (c.tipo === 'dinero') return $$m(f[c.campo]);
-    if (c.campo === 'estado') return etiqueta(f[c.campo]);
-    return esc(f[c.campo]);
+    const v = f[c.campo];
+    if (c.tipo === 'ref') return c.etiqueta === 'id' ? (v ? `<span class="folio">${folio(v)}</span>` : '') : esc(f[`${c.campo}__etiqueta`] ?? '');
+    if (c.tipo === 'booleano') return v ? '<span class="etiqueta e-ok">Sí</span>' : '<span class="etiqueta">No</span>';
+    if (c.tipo === 'dinero') return v == null ? '' : $$m(v);
+    if (c.tipo === 'fecha') return fechaCorta(v);
+    if (c.tipo === 'fechahora') return fechaHora(v);
+    if (c.campo === 'estado') return etiqueta(v);
+    if (c.campo === 'origen' && v === 'web') return '<span class="etiqueta e-web">web</span>';
+    return esc(v ?? '');
   };
-  const pintar = () => {
-    const lista = filas.filter((f) => !filtro || visibles.some((c) => String(c.tipo === 'ref' ? f[`${c.campo}__etiqueta`] : f[c.campo] ?? '').toLowerCase().includes(filtro)));
-    $('#conteo').textContent = `${lista.length} de ${filas.length}`;
-    $('#tabla').innerHTML = lista.length ? `<div class="tabla-env"><table><thead><tr><th>ID</th>${visibles.map((c) => `<th class="${['dinero', 'numero'].includes(c.tipo) ? 'num' : ''}">${esc(c.titulo)}</th>`).join('')}${def.editable ? '<th></th>' : ''}</tr></thead><tbody>
-      ${lista.map((f) => `<tr><td>${f.id}</td>${visibles.map((c) => `<td class="${['dinero', 'numero'].includes(c.tipo) ? 'num' : ''}">${valor(f, c)}</td>`).join('')}
+
+  async function cargar() {
+    const q = new URLSearchParams({ pagina, limite: LIMITE, ...(texto && { q: texto }) });
+    const r = await api(`/catalogos/${clave}?${q}`);
+    filas = r.filas; total = r.total;
+    const paginas = Math.max(1, Math.ceil(total / LIMITE));
+    if (pagina > paginas) { pagina = paginas; return cargar(); }
+    const desde = total ? (pagina - 1) * LIMITE + 1 : 0;
+    $('#conteo').textContent = total ? `${desde}–${desde + filas.length - 1} de ${total}${texto ? ` que coinciden con «${texto}»` : ''}` : '';
+    $('#tabla').innerHTML = filas.length ? `<div class="tabla-env"><table class="t-crud"><thead><tr><th>ID</th>${visibles.map((c) => `<th class="${num(c) ? 'num' : ''}">${esc(c.titulo)}</th>`).join('')}${def.editable ? '<th><span class="sr">Acciones</span></th>' : ''}</tr></thead><tbody>
+      ${filas.map((f) => `<tr><td class="muted">${f.id}</td>${visibles.map((c) => `<td class="${num(c) ? 'num' : ''}">${valor(f, c)}</td>`).join('')}
       ${def.editable ? `<td class="acciones"><button class="btn btn--chico" data-editar="${f.id}">Editar</button> <button class="btn btn--chico btn--peligro" data-borrar="${f.id}">Eliminar</button></td>` : ''}</tr>`).join('')}
-      </tbody></table></div>` : '<p class="vacio">Sin registros</p>';
-  };
-  const cargar = async () => { filas = await api(`/catalogos/${clave}`); pintar(); };
-  $('#buscar').addEventListener('input', (e) => { filtro = e.target.value.trim().toLowerCase(); pintar(); });
+      </tbody></table></div>`
+      : `<p class="vacio">${texto ? `Nada coincide con «${esc(texto)}».` : 'Esta tabla está vacía.'}</p>`;
+    $('#paginacion').innerHTML = paginas > 1 ? `<button class="btn btn--chico" data-pag="-1" ${pagina === 1 ? 'disabled' : ''}>‹ Anterior</button>
+      <span class="pequeno">Página ${pagina} de ${paginas}</span>
+      <button class="btn btn--chico" data-pag="1" ${pagina === paginas ? 'disabled' : ''}>Siguiente ›</button>` : '';
+  }
+
+  let espera;
+  $('#buscar').addEventListener('input', (e) => {
+    clearTimeout(espera);
+    espera = setTimeout(() => { texto = e.target.value.trim(); pagina = 1; cargar().catch((err) => avisar(err.message, 'error')); }, 250);
+  });
+  $('#paginacion').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pag]'); if (!b) return;
+    pagina += Number(b.dataset.pag); cargar().catch((err) => avisar(err.message, 'error'));
+  });
   $('#tabla').addEventListener('click', async (e) => {
     const ed = e.target.closest('[data-editar]'); const br = e.target.closest('[data-borrar]');
     if (ed) formulario(filas.find((f) => f.id === Number(ed.dataset.editar)));
-    if (br && await confirmar(`Eliminar ${def.singular.toLowerCase()}`, '¿Eliminar este registro? Esta acción no se puede deshacer.', 'Eliminar')) {
+    if (br) {
+      const msg = `¿Eliminar el registro ${br.dataset.borrar} de ${def.titulo.toLowerCase()}? ${def.avisoEliminar || ''} Esta acción no se puede deshacer.`;
+      if (!(await confirmar(`Eliminar ${def.singular.toLowerCase()}`, msg, 'Eliminar'))) return;
       try { await api(`/catalogos/${clave}/${br.dataset.borrar}`, { method: 'DELETE' }); avisar('Registro eliminado'); cargar(); } catch (err) { avisar(err.message, 'error'); }
     }
   });
 
   function control(c, f) {
-    const v = f ? f[c.campo] : c.defecto;
+    let v = f ? f[c.campo] : c.defecto;
     const req = c.requerido || (c.requeridoAlCrear && !f) ? 'required' : '';
+    const ayuda = c.ayuda ? `<small class="ayuda">${esc(c.ayuda)}</small>` : '';
+    const et = `<span>${esc(c.titulo)}${req ? '' : ' <span class="opcional">(opcional)</span>'}</span>`;
+    if (c.soloLectura) return f ? `<label>${esc(c.titulo)}<input value="${esc(c.tipo === 'dinero' ? $$m(v) : v ?? '')}" disabled><small class="ayuda">Lo calcula el sistema</small></label>` : '';
     switch (c.tipo) {
       case 'booleano': return `<label class="check"><input type="checkbox" name="${c.campo}" ${v ?? c.defecto ? 'checked' : ''}> ${esc(c.titulo)}</label>`;
-      case 'ref': return `<label>${esc(c.titulo)}<select name="${c.campo}" ${req}><option value="">Selecciona…</option>${refs[c.campo].map((o) => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o[c.etiqueta])}</option>`).join('')}</select></label>`;
-      case 'opcion': return `<label>${esc(c.titulo)}<select name="${c.campo}" ${req}><option value="">—</option>${c.opciones.map((o) => `<option ${o === v ? 'selected' : ''} value="${o}">${o.replace('_', ' ')}</option>`).join('')}</select></label>`;
-      case 'password': return `<label>${esc(c.titulo)}<input type="password" name="${c.campo}" minlength="${c.min || 6}" ${req} autocomplete="new-password" placeholder="${f ? 'Déjala vacía para no cambiarla' : ''}"></label>`;
-      case 'numero': case 'dinero': return `<label>${esc(c.titulo)}<input type="number" name="${c.campo}" ${req} ${c.min != null ? `min="${c.min}"` : ''} ${c.tipo === 'numero' && c.max ? `max="${c.max}"` : ''} step="${c.tipo === 'dinero' ? '0.01' : '1'}" value="${esc(v ?? '')}"></label>`;
-      default: return `<label>${esc(c.titulo)}<input type="${c.tipo === 'email' ? 'email' : 'text'}" name="${c.campo}" ${req} ${c.max ? `maxlength="${c.max}"` : ''} value="${esc(v ?? '')}"></label>`;
+      case 'ref':
+        if (refs[c.campo]) {
+          return `<label>${et}<select name="${c.campo}" ${req}><option value="">Selecciona…</option>${refs[c.campo].map((o) => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o[c.etiqueta])}${c.ref === 'mesa' ? ` · ${o.capacidad} pers. · ${esc(o.ubicacion || '')}` : ''}</option>`).join('')}</select>${ayuda}</label>`;
+        }
+        return `<label>${et}<input type="number" name="${c.campo}" min="1" step="1" ${req} value="${esc(v ?? '')}" placeholder="${c.ref === 'pedido' ? 'Número de folio, p. ej. 961' : 'ID'}">${ayuda}</label>`;
+      case 'opcion': return `<label>${et}<select name="${c.campo}" ${req}>${req ? '' : '<option value="">—</option>'}${c.opciones.map((o) => `<option ${o === v ? 'selected' : ''} value="${o}">${o.replace('_', ' ')}</option>`).join('')}</select>${ayuda}</label>`;
+      case 'password': return `<label>${et}<input type="password" name="${c.campo}" minlength="${c.min || 6}" ${req} autocomplete="new-password" placeholder="${f ? 'Déjala vacía para no cambiarla' : ''}"></label>`;
+      case 'numero': case 'dinero': return `<label>${et}<input type="number" name="${c.campo}" ${req} ${c.min != null ? `min="${c.min}"` : ''} ${c.tipo === 'numero' && c.max ? `max="${c.max}"` : ''} step="${c.tipo === 'dinero' ? '0.01' : '1'}" value="${esc(v ?? '')}">${ayuda}</label>`;
+      case 'fecha': return `<label>${et}<input type="date" name="${c.campo}" ${req} value="${esc(v ? String(v).slice(0, 10) : '')}">${ayuda}</label>`;
+      case 'hora': return `<label>${et}<input type="time" name="${c.campo}" ${req} value="${esc(v ?? '')}">${ayuda}</label>`;
+      case 'fechahora': return `<label>${et}<input type="datetime-local" name="${c.campo}" ${req} value="${aLocal(v)}">${f ? '' : '<small class="ayuda">Vacío = ahora</small>'}</label>`;
+      default: return `<label>${et}<input type="${c.tipo === 'email' ? 'email' : 'text'}" name="${c.campo}" ${req} ${c.max ? `maxlength="${c.max}"` : ''} value="${esc(v ?? '')}">${ayuda}</label>`;
     }
   }
   function formulario(f) {
-    const m = modal.abrir(f ? `Editar ${def.singular.toLowerCase()}` : `Nuevo ${def.singular.toLowerCase()}`,
-      `<form id="f-cat" class="rejilla" style="gap:12px">${def.campos.map((c) => control(c, f)).join('')}</form><p class="error" id="f-error"></p>`,
+    const m = modal.abrir(f ? `Editar ${def.singular.toLowerCase()} · ID ${f.id}` : `Nuevo: ${def.singular.toLowerCase()}`,
+      `<form id="f-cat" class="rejilla" style="gap:12px" novalidate>${def.campos.map((c) => control(c, f)).join('')}</form><p class="error" id="f-error" role="alert"></p>`,
       '<button class="btn" data-cerrar>Cancelar</button><button class="btn btn--primario" id="f-ok">Guardar</button>');
     const form = $('#f-cat', m);
     const enviar = async () => {
       if (!form.reportValidity()) return;
       const datos = Object.fromEntries(new FormData(form));
-      def.campos.filter((c) => c.tipo === 'booleano').forEach((c) => { datos[c.campo] = form[c.campo].checked; });
+      def.campos.forEach((c) => {
+        if (c.tipo === 'booleano') datos[c.campo] = form[c.campo].checked;
+        if (c.tipo === 'fechahora' && datos[c.campo]) datos[c.campo] = new Date(datos[c.campo]).toISOString();
+      });
+      const boton = $('#f-ok', m); boton.disabled = true;
       try {
         await api(f ? `/catalogos/${clave}/${f.id}` : `/catalogos/${clave}`, { method: f ? 'PUT' : 'POST', body: datos });
-        modal.cerrar(); avisar('Guardado'); cargar();
-      } catch (e) { $('#f-error', m).textContent = e.message; }
+        modal.cerrar(); avisar(f ? 'Cambios guardados' : 'Registro creado'); cargar();
+      } catch (e) { $('#f-error', m).textContent = e.message; boton.disabled = false; }
     };
     $('#f-ok', m).addEventListener('click', enviar);
     form.addEventListener('submit', (e) => { e.preventDefault(); enviar(); });
-    form.querySelector('input, select')?.focus();
+    form.querySelector('input:not([disabled]), select')?.focus();
   }
   await cargar();
 }

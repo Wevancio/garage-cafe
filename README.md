@@ -56,6 +56,18 @@ Si Pages está configurado como **Deploy from a branch** (raíz de `main`), `ind
 
 El flujo `.github/workflows/pages.yml` publica la carpeta `public/` en cada push a `main`. Para activarlo, en GitHub ve a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
+## Administrar tablas (CRUD)
+
+En la app, el menú **Catálogos** y **Registros (tablas)** da acceso a las 10 tablas, cada una con **buscar** (en el servidor, con paginación de 25), **crear**, **modificar** y **eliminar**. La definición de cada tabla vive en `public/js/catalogos-def.js` (la comparten el servidor y el modo demo) y sus reglas en `src/catalogos.js`:
+
+| Tabla | Quién modifica | Reglas |
+|---|---|---|
+| Tipos de usuario, Usuarios, Categorías, Productos, Métodos de pago, Mesas | Administrador | Nombres/correo/número únicos; no se borra un registro en uso (se desactiva) |
+| Reservas | Todo el personal | Mismas validaciones que la agenda: capacidad, horario 7–21 h y choques de 90 min |
+| Pedidos | Administrador | El total lo calcula el sistema; eliminar borra sus renglones y pagos; la mesa se marca ocupada/libre según los pedidos abiertos |
+| Detalle de pedidos | Administrador | Precio vacío = precio actual del producto; subtotal y total del pedido se recalculan |
+| Pagos | Administrador | Fecha vacía = ahora |
+
 ## Base de datos
 
 Por defecto usa **SQLite**, que no requiere instalar nada. También funciona con **PostgreSQL**,
@@ -111,7 +123,7 @@ garage-cafe/
 | `GET` | `/api/publico/carta`, `/api/publico/mesas`, `/api/publico/disponibilidad` | Sitio público, sin sesión |
 | `POST` | `/api/publico/reservas` | Reserva en línea: asigna la mesa más chica que quepa y devuelve el folio (máximo 8 por hora por IP) |
 | `POST` | `/api/login`, `/api/logout` | Iniciar o cerrar sesión |
-| `GET/POST/PUT/DELETE` | `/api/catalogos/:catalogo[/:id]` | `usuarios`, `tipos-usuario`, `categorias`, `productos`, `metodos-pago`, `mesas` |
+| `GET/POST/PUT/DELETE` | `/api/catalogos/:tabla[/:id]` | CRUD de las 10 tablas: `tipos-usuario`, `usuarios`, `categorias`, `productos`, `metodos-pago`, `mesas`, `reservas`, `pedidos`, `detalle-pedido`, `pagos`. Búsqueda y paginación con `?q=texto&pagina=1&limite=25` |
 | `GET/POST` | `/api/pedidos` | Listar (`?estado=&desde=&hasta=`) o crear `{tipo, mesa_id, items:[{producto_id,cantidad}]}` |
 | `PUT` | `/api/pedidos/:id/items` | Reemplazar los productos de un pedido abierto |
 | `POST` | `/api/pedidos/:id/pagar` | `{metodo_pago_id, propina, recibido, referencia}` |
@@ -131,7 +143,7 @@ garage-cafe/
 | 11, 15, 18 | Reservas y Mesas (RF, CU, DS) | `src/routes/reservas.js`, `src/routes/mesas.js`, vistas *Reservas* y *Mesas* |
 | 12 | Requerimientos no funcionales | Roles, bcrypt, diseño adaptable, cuatro motores de BD, pruebas |
 | 19 | Diagrama de base de datos | `migrations/`, `docs/BASES_DE_DATOS.md` (diagrama ER) |
-| 20–29 | Catálogos: Usuarios, TipoUsuario, Pedido, DetallePedido, Pago, Productos, Categoría, MetodoPago, Mesa, Reserva | API + vistas |
+| 20–29 | Catálogos: Usuarios, TipoUsuario, Pedido, DetallePedido, Pago, Productos, Categoría, MetodoPago, Mesa, Reserva | CRUD con búsqueda en las 10 tablas (`/api/catalogos/:tabla`, vista «Administrar tablas») |
 | 30–39 | Reportes de cada catálogo | *Reportes → Reportes por catálogo* (CSV e impresión) |
 | 40 | Ventas e ingresos por pedido | *Reportes → Ventas e ingresos* |
 | 41 | Ocupación de mesas y reservaciones | *Reportes → Ocupación y reservas* |

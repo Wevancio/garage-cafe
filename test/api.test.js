@@ -97,3 +97,55 @@ test('sitio público: carta, mesas y reserva en línea con folio', async () => {
   const d = await (await sinSesion(`/publico/disponibilidad?fecha=${manana()}&hora=16:30&personas=8`)).json();
   assert.ok(typeof d.disponibles === 'number');
 });
+
+test('CRUD completo y búsqueda en las 10 tablas', async () => {
+  await api('/login', { method: 'POST', body: { email: 'admin@garagecafe.mx', password: 'garage123' } });
+  const meta = (await api('/catalogos')).data;
+  assert.equal(meta.length, 10);
+  const pasado = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+  const casos = {
+    'tipos-usuario': [{ nombre: 'Barista' }, { descripcion: 'Prepara bebidas' }, 'barista'],
+    usuarios: [{ nombre: 'Lucía', email: 'lucia@garagecafe.mx', password: 'secreta1', tipo_usuario_id: 3 }, { nombre: 'Lucía M.' }, 'lucía'],
+    categorias: [{ nombre: 'Temporada CRUD' }, { descripcion: 'Invierno' }, 'temporada'],
+    productos: [{ nombre: 'Ponche CRUD', categoria_id: 1, precio: 45 }, { precio: 50 }, 'ponche'],
+    'metodos-pago': [{ nombre: 'Vales CRUD' }, { activo: false }, 'vales'],
+    mesas: [{ numero: 99, capacidad: 4, ubicacion: 'Terraza' }, { capacidad: 6 }, 'terraza'],
+    reservas: [{ cliente_nombre: 'Zoe CRUD', fecha: pasado(3), hora: '11:00', personas: 2, mesa_id: 2, estado: 'pendiente', origen: 'personal' }, { estado: 'confirmada' }, 'zoe'],
+    pedidos: [{ tipo: 'llevar', usuario_id: 2, estado: 'abierto', notas: 'pedido CRUD' }, { notas: 'pedido CRUD editado' }, 'editado'],
+  };
+  const ids = {};
+  for (const [clave, [nuevo, cambio, texto]] of Object.entries(casos)) {
+    const c = await api(`/catalogos/${clave}`, { method: 'POST', body: nuevo });
+    assert.equal(c.status, 201, `${clave}: ${JSON.stringify(c.data)}`);
+    ids[clave] = c.data.id;
+    const u = await api(`/catalogos/${clave}/${c.data.id}`, { method: 'PUT', body: cambio });
+    assert.equal(u.status, 200, `${clave}: ${JSON.stringify(u.data)}`);
+    for (const [k, v] of Object.entries(cambio)) assert.equal(u.data[k], v, `${clave}.${k}`);
+    const b = await api(`/catalogos/${clave}?pagina=1&limite=10&q=${encodeURIComponent(texto)}`);
+    assert.ok(b.data.filas.some((f) => f.id === c.data.id), `búsqueda en ${clave}`);
+    assert.ok(b.data.total >= 1);
+  }
+  // Renglón: calcula subtotal con el precio del producto y recalcula el total del pedido
+  const d = await api('/catalogos/detalle-pedido', { method: 'POST', body: { pedido_id: ids.pedidos, producto_id: 3, cantidad: 2 } });
+  assert.equal(d.status, 201); assert.equal(d.data.subtotal, 110);
+  assert.equal((await api(`/catalogos/pedidos/${ids.pedidos}`)).data.total, 110);
+  assert.equal((await api(`/catalogos/detalle-pedido/${d.data.id}`, { method: 'PUT', body: { cantidad: 3 } })).data.subtotal, 165);
+  assert.equal((await api(`/catalogos/pedidos/${ids.pedidos}`)).data.total, 165);
+  const g = await api('/catalogos/pagos', { method: 'POST', body: { pedido_id: ids.pedidos, metodo_pago_id: 1, monto: 165 } });
+  assert.equal(g.status, 201);
+  assert.equal((await api(`/catalogos/pagos/${g.data.id}`, { method: 'PUT', body: { referencia: 'AUT-77' } })).data.referencia, 'AUT-77');
+  assert.ok((await api('/catalogos/pagos?pagina=1&q=aut-77')).data.filas.some((f) => f.id === g.data.id));
+  assert.equal((await api(`/catalogos/detalle-pedido/${d.data.id}`, { method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/catalogos/pedidos/${ids.pedidos}`)).data.total, 0);
+  // Eliminar pedido borra en cascada sus pagos
+  assert.equal((await api(`/catalogos/pedidos/${ids.pedidos}`, { method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/catalogos/pagos/${g.data.id}`)).status, 404);
+  // Reservas: se siguen validando los choques
+  const choque = await api('/catalogos/reservas', { method: 'POST', body: { ...casos.reservas[0], cliente_nombre: 'Otro', hora: '11:30' } });
+  assert.equal(choque.status, 409);
+  // Eliminar el resto (en orden inverso por las llaves foráneas)
+  for (const clave of ['reservas', 'mesas', 'metodos-pago', 'productos', 'categorias', 'usuarios', 'tipos-usuario']) {
+    assert.equal((await api(`/catalogos/${clave}/${ids[clave]}`, { method: 'DELETE' })).status, 204, clave);
+    assert.equal((await api(`/catalogos/${clave}/${ids[clave]}`)).status, 404);
+  }
+});

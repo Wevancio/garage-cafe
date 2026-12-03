@@ -1,63 +1,73 @@
-// Definición de catálogos (tareas 20–29 del plan). Cada entrada genera un CRUD.
-// tipo: texto | numero | dinero | booleano | email | password | ref | opcion | fecha | hora
-const CATALOGOS = {
-  'tipos-usuario': {
-    tabla: 'tipo_usuario', titulo: 'Tipos de usuario', singular: 'Tipo de usuario',
-    escritura: ['Administrador'], lectura: ['Administrador'],
-    campos: [
-      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 },
-      { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 200 },
-    ],
+// Tablas administrables: definición compartida + reglas de negocio del servidor.
+const db = require('./db');
+const { CATALOGOS, UNICOS } = require('../public/js/catalogos-def');
+const { ErrorValidacion, dinero } = require('./util');
+
+// Recalcula pedido.total a partir de sus renglones
+async function recalcularTotal(trx, pedidoId) {
+  if (!pedidoId) return;
+  const r = await trx('detalle_pedido').where('pedido_id', pedidoId).sum({ s: 'subtotal' }).first();
+  await trx('pedido').where('id', pedidoId).update({ total: dinero(r?.s || 0) });
+}
+
+// Mesa ocupada ⇔ tiene un pedido abierto (respeta «reservada» y «fuera de servicio»)
+async function sincronizarMesas(trx) {
+  const abiertas = (await trx('pedido').where('estado', 'abierto').whereNotNull('mesa_id').select('mesa_id')).map((p) => p.mesa_id);
+  if (abiertas.length) await trx('mesa').whereIn('id', abiertas).whereNot('estado', 'fuera_servicio').update({ estado: 'ocupada' });
+  const q = trx('mesa').where('estado', 'ocupada');
+  if (abiertas.length) q.whereNotIn('id', abiertas);
+  await q.update({ estado: 'disponible' });
+}
+
+const REGLAS = {
+  reservas: {
+    // Mismas reglas que la agenda: capacidad, horario y choques de 90 min
+    async validar(fila, { id }) {
+      const reservas = require('./routes/reservas');
+      const r = await reservas.validar(fila, id);
+      return { ...r, origen: fila.origen || 'personal' };
+    },
   },
-  usuarios: {
-    tabla: 'usuario', titulo: 'Usuarios', singular: 'Usuario',
-    escritura: ['Administrador'], lectura: ['Administrador'],
-    campos: [
-      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 100 },
-      { campo: 'email', titulo: 'Correo', tipo: 'email', requerido: true, max: 120 },
-      { campo: 'password', titulo: 'Contraseña', tipo: 'password', requeridoAlCrear: true, min: 6, soloEscritura: true },
-      { campo: 'tipo_usuario_id', titulo: 'Tipo de usuario', tipo: 'ref', ref: 'tipo_usuario', etiqueta: 'nombre', requerido: true },
-      { campo: 'activo', titulo: 'Activo', tipo: 'booleano', defecto: true },
-    ],
+  pedidos: {
+    async validar(fila, { creando }) {
+      if (fila.tipo === 'llevar') fila.mesa_id = null;
+      else if (!fila.mesa_id) throw new ErrorValidacion('Un pedido en mesa necesita mesa');
+      if (!fila.fecha) { if (creando) fila.fecha = new Date(); else delete fila.fecha; }
+      if (creando) fila.total = 0;
+      return fila;
+    },
+    async despues(trx) { await sincronizarMesas(trx); },
+    // Borra en cascada sus renglones y pagos
+    async eliminar(trx, id) {
+      await trx('pago').where('pedido_id', id).del();
+      await trx('detalle_pedido').where('pedido_id', id).del();
+      const n = await trx('pedido').where('id', id).del();
+      await sincronizarMesas(trx);
+      return n;
+    },
+    avisoEliminar: 'Se eliminarán también sus productos y pagos.',
   },
-  categorias: {
-    tabla: 'categoria', titulo: 'Categorías', singular: 'Categoría',
-    escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-    campos: [
-      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 60 },
-      { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 200 },
-      { campo: 'activo', titulo: 'Activa', tipo: 'booleano', defecto: true },
-    ],
+  'detalle-pedido': {
+    async validar(fila) {
+      const pr = await db('producto').where('id', fila.producto_id).first();
+      if (fila.precio_unitario == null) fila.precio_unitario = Number(pr.precio);
+      fila.subtotal = dinero(fila.precio_unitario * fila.cantidad);
+      return fila;
+    },
+    async despues(trx, { antes, despues }) {
+      await recalcularTotal(trx, antes?.pedido_id);
+      if (despues?.pedido_id !== antes?.pedido_id) await recalcularTotal(trx, despues?.pedido_id);
+    },
+    avisoEliminar: 'El total del pedido se recalculará.',
   },
-  productos: {
-    tabla: 'producto', titulo: 'Productos', singular: 'Producto',
-    escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-    campos: [
-      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 100 },
-      { campo: 'categoria_id', titulo: 'Categoría', tipo: 'ref', ref: 'categoria', etiqueta: 'nombre', requerido: true },
-      { campo: 'precio', titulo: 'Precio', tipo: 'dinero', requerido: true, min: 0 },
-      { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 255 },
-      { campo: 'disponible', titulo: 'Disponible', tipo: 'booleano', defecto: true },
-    ],
-  },
-  'metodos-pago': {
-    tabla: 'metodo_pago', titulo: 'Métodos de pago', singular: 'Método de pago',
-    escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-    campos: [
-      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 },
-      { campo: 'activo', titulo: 'Activo', tipo: 'booleano', defecto: true },
-    ],
-  },
-  mesas: {
-    tabla: 'mesa', titulo: 'Mesas', singular: 'Mesa',
-    escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-    campos: [
-      { campo: 'numero', titulo: 'Número', tipo: 'numero', requerido: true, min: 1 },
-      { campo: 'capacidad', titulo: 'Capacidad', tipo: 'numero', requerido: true, min: 1, max: 20 },
-      { campo: 'ubicacion', titulo: 'Ubicación', tipo: 'opcion', opciones: ['Interior', 'Terraza', 'Barra'] },
-      { campo: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ['disponible', 'ocupada', 'reservada', 'fuera_servicio'], defecto: 'disponible' },
-    ],
+  pagos: {
+    async validar(fila, { creando }) {
+      if (!fila.fecha) { if (creando) fila.fecha = new Date(); else delete fila.fecha; }
+      return fila;
+    },
   },
 };
 
-module.exports = CATALOGOS;
+for (const [clave, reglas] of Object.entries(REGLAS)) Object.assign(CATALOGOS[clave], reglas);
+
+module.exports = { CATALOGOS, UNICOS, recalcularTotal, sincronizarMesas };

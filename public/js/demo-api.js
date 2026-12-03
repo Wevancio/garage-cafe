@@ -15,31 +15,8 @@
   const dinero = (n) => Math.round(Number(n || 0) * 100) / 100;
   class Err extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
 
-  // ---------- Catálogos (misma definición que src/catalogos.js) ----------
-  const CATALOGOS = {
-    'tipos-usuario': { tabla: 'tipo_usuario', titulo: 'Tipos de usuario', singular: 'Tipo de usuario', escritura: ['Administrador'], lectura: ['Administrador'],
-      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 }, { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 200 }] },
-    usuarios: { tabla: 'usuario', titulo: 'Usuarios', singular: 'Usuario', escritura: ['Administrador'], lectura: ['Administrador'],
-      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 100 }, { campo: 'email', titulo: 'Correo', tipo: 'email', requerido: true, max: 120 },
-        { campo: 'password', titulo: 'Contraseña', tipo: 'password', requeridoAlCrear: true, min: 6, soloEscritura: true },
-        { campo: 'tipo_usuario_id', titulo: 'Tipo de usuario', tipo: 'ref', ref: 'tipo_usuario', etiqueta: 'nombre', requerido: true },
-        { campo: 'activo', titulo: 'Activo', tipo: 'booleano', defecto: true }] },
-    categorias: { tabla: 'categoria', titulo: 'Categorías', singular: 'Categoría', escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 60 }, { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 200 },
-        { campo: 'activo', titulo: 'Activa', tipo: 'booleano', defecto: true }] },
-    productos: { tabla: 'producto', titulo: 'Productos', singular: 'Producto', escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 100 },
-        { campo: 'categoria_id', titulo: 'Categoría', tipo: 'ref', ref: 'categoria', etiqueta: 'nombre', requerido: true },
-        { campo: 'precio', titulo: 'Precio', tipo: 'dinero', requerido: true, min: 0 }, { campo: 'descripcion', titulo: 'Descripción', tipo: 'texto', max: 255 },
-        { campo: 'disponible', titulo: 'Disponible', tipo: 'booleano', defecto: true }] },
-    'metodos-pago': { tabla: 'metodo_pago', titulo: 'Métodos de pago', singular: 'Método de pago', escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 }, { campo: 'activo', titulo: 'Activo', tipo: 'booleano', defecto: true }] },
-    mesas: { tabla: 'mesa', titulo: 'Mesas', singular: 'Mesa', escritura: ['Administrador'], lectura: ['Cajero', 'Mesero'],
-      campos: [{ campo: 'numero', titulo: 'Número', tipo: 'numero', requerido: true, min: 1 }, { campo: 'capacidad', titulo: 'Capacidad', tipo: 'numero', requerido: true, min: 1, max: 20 },
-        { campo: 'ubicacion', titulo: 'Ubicación', tipo: 'opcion', opciones: ['Interior', 'Terraza', 'Barra'] },
-        { campo: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ['disponible', 'ocupada', 'reservada', 'fuera_servicio'], defecto: 'disponible' }] },
-  };
-  const UNICOS = { tipo_usuario: 'nombre', usuario: 'email', categoria: 'nombre', metodo_pago: 'nombre', mesa: 'numero' };
+  // ---------- Tablas (definición compartida: js/catalogos-def.js) ----------
+  const { CATALOGOS, UNICOS } = window.GARAGE_CATALOGOS;
   // Llaves foráneas: tabla -> [[tabla hija, columna]]
   const HIJOS = { tipo_usuario: [['usuario', 'tipo_usuario_id']], usuario: [['pedido', 'usuario_id']], categoria: [['producto', 'categoria_id']],
     producto: [['detalle_pedido', 'producto_id']], metodo_pago: [['pago', 'metodo_pago_id']], mesa: [['pedido', 'mesa_id'], ['reserva', 'mesa_id']] };
@@ -168,7 +145,7 @@
     .sort((a, b) => a.capacidad - b.capacidad || a.numero - b.numero)
     .filter((m) => !db.reserva.some((r) => r.mesa_id === m.id && r.fecha === fecha && ACTIVAS.includes(r.estado) && Math.abs(aMin(r.hora) - aMin(hora)) < 90));
 
-  // ---------- Catálogos genéricos ----------
+  // ---------- CRUD genérico ----------
   function filaCatalogo(cat, x) {
     const o = { ...x }; delete o.password;
     cat.campos.filter((c) => c.tipo === 'ref').forEach((c) => { o[`${c.campo}__etiqueta`] = porId(c.ref, x[c.campo])?.[c.etiqueta]; });
@@ -177,23 +154,67 @@
   function validarCatalogo(cat, b, creando, id) {
     const fila = {};
     for (const c of cat.campos) {
-      let v = b[c.campo]; const vacio = v === undefined || v === null || v === '';
+      if (c.soloLectura) continue;
+      let v = b[c.campo];
+      if (!creando && v === undefined) continue;
+      const vacio = v === undefined || v === null || v === '';
       if (c.tipo === 'password') { if (vacio) { if (creando) throw new Err(`${c.titulo} es obligatoria`); continue; } if (String(v).length < 6) throw new Err(`${c.titulo} debe tener al menos 6 caracteres`); fila.password = String(v); continue; }
       if (c.tipo === 'booleano') { fila[c.campo] = vacio ? (c.defecto ?? false) : v === true || v === 'true' || v === 1 || v === '1'; continue; }
       if (vacio) { if (c.requerido) throw new Err(`${c.titulo} es obligatorio`); fila[c.campo] = c.defecto ?? null; continue; }
       if (['numero', 'dinero', 'ref'].includes(c.tipo)) {
         v = Number(v); if (!Number.isFinite(v)) throw new Err(`${c.titulo} debe ser numérico`);
+        if (c.tipo !== 'dinero' && !Number.isInteger(v)) throw new Err(`${c.titulo} debe ser entero`);
         if (c.min != null && v < c.min) throw new Err(`${c.titulo} debe ser ≥ ${c.min}`);
-        if (c.tipo === 'ref' && !porId(c.ref, v)) throw new Err(`${c.titulo} no existe`);
-      } else {
+        if (c.tipo === 'numero' && c.max != null && v > c.max) throw new Err(`${c.titulo} debe ser ≤ ${c.max}`);
+        if (c.tipo === 'ref' && !porId(c.ref, v)) throw new Err(`${c.titulo} ${v} no existe`);
+      } else if (c.tipo === 'fecha') { v = String(v).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Err(`${c.titulo} no es una fecha válida`); }
+      else if (c.tipo === 'hora') { v = String(v).slice(0, 5); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Err(`${c.titulo} no es una hora válida`); }
+      else if (c.tipo === 'fechahora') { const d = new Date(v); if (Number.isNaN(d.getTime())) throw new Err(`${c.titulo} no es una fecha y hora válidas`); v = d.toISOString(); }
+      else {
         v = String(v).trim(); if (c.max && v.length > c.max) throw new Err(`${c.titulo} admite máximo ${c.max} caracteres`);
         if (c.tipo === 'email') { v = v.toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Err('Correo inválido'); }
+        if (c.tipo === 'opcion' && !c.opciones.includes(v)) throw new Err(`${c.titulo} no es válido`);
       }
       fila[c.campo] = v;
     }
     const u = UNICOS[cat.tabla];
-    if (u && db[cat.tabla].some((x) => x[u] === fila[u] && x.id !== Number(id))) throw new Err(`Ya existe un registro con ese ${u}`, 409);
+    if (u && fila[u] != null && db[cat.tabla].some((x) => x[u] === fila[u] && x.id !== Number(id))) throw new Err(`Ya existe un registro con ese ${u}`, 409);
     return fila;
+  }
+  const recalcularTotal = (pid) => { const p = porId('pedido', pid); if (p) p.total = dinero(db.detalle_pedido.filter((d) => d.pedido_id === p.id).reduce((s, d) => s + d.subtotal, 0)); };
+  const sincronizarMesas = () => {
+    const abiertas = new Set(db.pedido.filter((p) => p.estado === 'abierto' && p.mesa_id).map((p) => p.mesa_id));
+    db.mesa.forEach((m) => { if (abiertas.has(m.id) && m.estado !== 'fuera_servicio') m.estado = 'ocupada'; else if (!abiertas.has(m.id) && m.estado === 'ocupada') m.estado = 'disponible'; });
+  };
+  // Reglas por tabla (las mismas que src/catalogos.js)
+  const REGLAS = {
+    reservas: { validar: (f, { id }) => ({ ...validarReserva(f, id), origen: f.origen || 'personal' }) },
+    pedidos: {
+      validar: (f, { creando }) => { if (f.tipo === 'llevar') f.mesa_id = null; else if (!f.mesa_id) throw new Err('Un pedido en mesa necesita mesa');
+        if (!f.fecha) { if (creando) f.fecha = new Date().toISOString(); else delete f.fecha; } if (creando) f.total = 0; return f; },
+      despues: () => sincronizarMesas(),
+      eliminar: (id) => { db.pago = db.pago.filter((g) => g.pedido_id !== id); db.detalle_pedido = db.detalle_pedido.filter((d) => d.pedido_id !== id); db.pedido = db.pedido.filter((p) => p.id !== id); },
+      avisoEliminar: 'Se eliminarán también sus productos y pagos.',
+    },
+    'detalle-pedido': {
+      validar: (f) => { if (f.precio_unitario == null) f.precio_unitario = Number(porId('producto', f.producto_id).precio); f.subtotal = dinero(f.precio_unitario * f.cantidad); return f; },
+      despues: ({ antes, despues }) => { recalcularTotal(antes?.pedido_id); recalcularTotal(despues?.pedido_id); },
+      avisoEliminar: 'El total del pedido se recalculará.',
+    },
+    pagos: { validar: (f, { creando }) => { if (!f.fecha) { if (creando) f.fecha = new Date().toISOString(); else delete f.fecha; } return f; } },
+  };
+  function buscarFilas(cat, clave, texto) {
+    const t = String(texto || '').trim().toLowerCase();
+    let filas = db[cat.tabla].map((x) => filaCatalogo(cat, x));
+    if (t) {
+      filas = filas.filter((f) => (/^\d+$/.test(t) && f.id === Number(t)) || (cat.busqueda || []).some((campo) => {
+        const c = cat.campos.find((x) => x.campo === campo);
+        const v = c?.tipo === 'ref' ? (c.etiqueta === 'id' ? '' : f[`${campo}__etiqueta`]) : f[campo];
+        return String(v ?? '').toLowerCase().includes(t);
+      }));
+    }
+    filas.sort((a, b) => (cat.orden === 'desc' ? b.id - a.id : a.id - b.id));
+    return filas;
   }
 
   // ---------- Reportes ----------
@@ -296,21 +317,34 @@
     return [201, { folio: r.id, fecha: r.fecha, hora: r.hora, personas: r.personas, mesa: mesa.numero, zona: mesa.ubicacion, nombre: r.cliente_nombre }];
   });
 
-  // Catálogos
-  const cargarCat = (clave, escribe) => { const cat = CATALOGOS[clave]; if (!cat) throw new Err('Catálogo no encontrado', 404);
-    const u = usuario(); if (!puede(u, escribe ? cat.escritura : [...cat.lectura, ...cat.escritura])) throw new Err('No tienes permiso para esta acción', 403); return cat; };
+  // CRUD genérico de las 10 tablas
+  const cargarCat = (clave, escribe) => { const cat = CATALOGOS[clave]; if (!cat) throw new Err('Tabla no encontrada', 404);
+    const u = usuario(); if (!puede(u, escribe ? cat.escritura : [...cat.lectura, ...cat.escritura])) throw new Err('No tienes permiso para esta acción', 403);
+    return { ...cat, ...(REGLAS[clave] || {}) }; };
   ruta('GET', '/catalogos', () => { const u = usuario(); return Object.entries(CATALOGOS).filter(([, c]) => puede(u, [...c.lectura, ...c.escritura]))
-    .map(([clave, c]) => ({ clave, titulo: c.titulo, singular: c.singular, campos: c.campos, editable: puede(u, c.escritura) })); });
-  ruta('GET', '/catalogos/:cat', ({ p }) => { const cat = cargarCat(p.cat); return db[cat.tabla].map((x) => filaCatalogo(cat, x)); });
+    .map(([clave, c]) => ({ clave, titulo: c.titulo, singular: c.singular, grupo: c.grupo, campos: c.campos, editable: puede(u, c.escritura), avisoEliminar: REGLAS[clave]?.avisoEliminar || null })); });
+  ruta('GET', '/catalogos/:cat', ({ p, q }) => { const cat = cargarCat(p.cat); const filas = buscarFilas(cat, p.cat, q.q);
+    if (q.pagina === undefined) return filas;
+    const limite = Math.min(200, Math.max(1, Number(q.limite) || 25)); const pagina = Math.max(1, Number(q.pagina) || 1);
+    return { filas: filas.slice((pagina - 1) * limite, pagina * limite), total: filas.length, pagina, limite }; });
   ruta('GET', '/catalogos/:cat/:id', ({ p }) => { const cat = cargarCat(p.cat); const x = porId(cat.tabla, p.id); if (!x) throw new Err('No encontrado', 404); return filaCatalogo(cat, x); });
-  ruta('POST', '/catalogos/:cat', ({ p, body }) => { const cat = cargarCat(p.cat, true); const x = { id: nuevoId(cat.tabla), ...validarCatalogo(cat, body, true) }; db[cat.tabla].push(x); return [201, filaCatalogo(cat, x)]; });
+  ruta('POST', '/catalogos/:cat', ({ p, body }) => { const cat = cargarCat(p.cat, true); let f = validarCatalogo(cat, body, true);
+    if (cat.validar) f = cat.validar(f, { creando: true }); const x = { id: nuevoId(cat.tabla), ...f }; db[cat.tabla].push(x);
+    if (cat.despues) cat.despues({ antes: null, despues: x }); return [201, filaCatalogo(cat, x)]; });
   ruta('PUT', '/catalogos/:cat/:id', ({ p, body }) => { const cat = cargarCat(p.cat, true); const x = porId(cat.tabla, p.id); if (!x) throw new Err('No encontrado', 404);
-    const f = validarCatalogo(cat, body, false, p.id); if (cat.tabla === 'usuario' && x.id === usuario().id && f.activo === false) throw new Err('No puedes desactivar tu propio usuario');
-    Object.assign(x, f); return filaCatalogo(cat, x); });
-  ruta('DELETE', '/catalogos/:cat/:id', ({ p }) => { const cat = cargarCat(p.cat, true); const id = Number(p.id);
+    let f = validarCatalogo(cat, body, false, p.id); if (cat.validar) f = cat.validar({ ...x, ...f }, { creando: false, id: x.id });
+    if (cat.tabla === 'usuario' && x.id === usuario().id && f.activo === false) throw new Err('No puedes desactivar tu propio usuario');
+    const antes = { ...x }; delete f.id; if (cat.tabla === 'pedido') delete f.total; Object.assign(x, f);
+    if (cat.despues) cat.despues({ antes, despues: x }); return filaCatalogo(cat, x); });
+  ruta('DELETE', '/catalogos/:cat/:id', ({ p }) => { const cat = cargarCat(p.cat, true); const id = Number(p.id); const x = porId(cat.tabla, id);
+    if (!x) throw new Err('No encontrado', 404);
     if (cat.tabla === 'usuario' && id === usuario().id) throw new Err('No puedes eliminar tu propio usuario');
-    if ((HIJOS[cat.tabla] || []).some(([t, col]) => db[t].some((y) => y[col] === id))) throw new Err('No se puede eliminar: el registro está en uso. Desactívalo en su lugar.', 409);
-    const antes = db[cat.tabla].length; db[cat.tabla] = db[cat.tabla].filter((y) => y.id !== id); if (antes === db[cat.tabla].length) throw new Err('No encontrado', 404); return null; });
+    if (cat.eliminar) cat.eliminar(id);
+    else {
+      if ((HIJOS[cat.tabla] || []).some(([t, col]) => db[t].some((y) => y[col] === id))) throw new Err('No se puede eliminar: el registro está en uso. Desactívalo o elimina primero lo que depende de él.', 409);
+      db[cat.tabla] = db[cat.tabla].filter((y) => y.id !== id);
+    }
+    if (cat.despues) cat.despues({ antes: x, despues: null }); return null; });
 
   // Pedidos
   ruta('GET', '/pedidos', ({ q }) => { usuario(); let l = db.pedido.slice().reverse(); if (q.estado) l = l.filter((p) => p.estado === q.estado);
