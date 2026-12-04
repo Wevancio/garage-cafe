@@ -1,4 +1,4 @@
-// Definición de las 10 tablas administrables (CRUD genérico).
+// Definición de las 17 tablas administrables (esquema en 3FN) (CRUD genérico).
 // La comparten el servidor (src/catalogos.js) y el modo demo sin servidor (js/demo-api.js).
 //
 // tipo: texto | numero | dinero | booleano | email | password | ref | opcion | fecha | hora | fechahora
@@ -10,6 +10,15 @@
 (function (raiz) {
   const ADMIN = ['Administrador'];
   const TODOS = ['Cajero', 'Mesero'];
+
+  // Catálogos del sistema (clave fija que usa el código + nombre visible editable)
+  const sistema = (tabla, titulo, singular) => ({
+    tabla, titulo, singular, grupo: 'Catálogos del sistema', escritura: ADMIN, lectura: TODOS, busqueda: ['clave', 'nombre'],
+    campos: [
+      { campo: 'clave', titulo: 'Clave', tipo: 'texto', requerido: true, max: 20, ayuda: 'Identificador interno (minúsculas, sin espacios)' },
+      { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 },
+    ],
+  });
 
   const CATALOGOS = {
     'tipos-usuario': {
@@ -61,39 +70,52 @@
     },
     mesas: {
       tabla: 'mesa', titulo: 'Mesas', singular: 'Mesa', grupo: 'Catálogos',
-      escritura: ADMIN, lectura: TODOS, busqueda: ['ubicacion', 'estado'],
+      escritura: ADMIN, lectura: TODOS, busqueda: ['ubicacion_id', 'estado_mesa_id'],
       campos: [
         { campo: 'numero', titulo: 'Número', tipo: 'numero', requerido: true, min: 1 },
         { campo: 'capacidad', titulo: 'Capacidad', tipo: 'numero', requerido: true, min: 1, max: 20 },
-        { campo: 'ubicacion', titulo: 'Ubicación', tipo: 'opcion', opciones: ['Interior', 'Terraza', 'Barra'] },
-        { campo: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ['disponible', 'ocupada', 'reservada', 'fuera_servicio'], defecto: 'disponible' },
+        { campo: 'ubicacion_id', titulo: 'Ubicación', tipo: 'ref', ref: 'ubicacion', catalogo: 'ubicaciones', etiqueta: 'nombre' },
+        { campo: 'estado_mesa_id', titulo: 'Estado', tipo: 'ref', ref: 'estado_mesa', catalogo: 'estados-mesa', etiqueta: 'nombre', requerido: true, defecto: 1,
+          ayuda: '«Ocupada» no se elige: se calcula cuando la mesa tiene un pedido abierto' },
+      ],
+    },
+    ubicaciones: {
+      tabla: 'ubicacion', titulo: 'Ubicaciones', singular: 'Ubicación', grupo: 'Catálogos',
+      escritura: ADMIN, lectura: TODOS, busqueda: ['nombre'],
+      campos: [{ campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 50 }],
+    },
+    clientes: {
+      tabla: 'cliente', titulo: 'Clientes', singular: 'Cliente', grupo: 'Registros',
+      escritura: TODOS, lectura: TODOS, busqueda: ['nombre', 'telefono'],
+      campos: [
+        { campo: 'nombre', titulo: 'Nombre', tipo: 'texto', requerido: true, max: 100 },
+        { campo: 'telefono', titulo: 'Teléfono', tipo: 'texto', max: 20 },
       ],
     },
     reservas: {
       tabla: 'reserva', titulo: 'Reservas', singular: 'Reserva', grupo: 'Registros', orden: 'desc',
-      escritura: TODOS, lectura: TODOS, busqueda: ['cliente_nombre', 'cliente_telefono', 'estado', 'origen', 'notas'],
+      escritura: TODOS, lectura: TODOS, busqueda: ['cliente_id', 'estado_reserva_id', 'origen_reserva_id', 'notas'],
       campos: [
-        { campo: 'cliente_nombre', titulo: 'Cliente', tipo: 'texto', requerido: true, max: 100 },
-        { campo: 'cliente_telefono', titulo: 'Teléfono', tipo: 'texto', max: 20 },
+        { campo: 'cliente_id', titulo: 'Cliente', tipo: 'ref', ref: 'cliente', catalogo: 'clientes', etiqueta: 'nombre', requerido: true },
         { campo: 'fecha', titulo: 'Fecha', tipo: 'fecha', requerido: true },
         { campo: 'hora', titulo: 'Hora', tipo: 'hora', requerido: true },
         { campo: 'personas', titulo: 'Personas', tipo: 'numero', requerido: true, min: 1, max: 20 },
         { campo: 'mesa_id', titulo: 'Mesa', tipo: 'ref', ref: 'mesa', catalogo: 'mesas', etiqueta: 'numero', requerido: true },
-        { campo: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ['pendiente', 'confirmada', 'completada', 'cancelada'], defecto: 'pendiente', requerido: true },
-        { campo: 'origen', titulo: 'Origen', tipo: 'opcion', opciones: ['personal', 'web'], defecto: 'personal', requerido: true },
+        { campo: 'estado_reserva_id', titulo: 'Estado', tipo: 'ref', ref: 'estado_reserva', catalogo: 'estados-reserva', etiqueta: 'nombre', requerido: true, defecto: 1 },
+        { campo: 'origen_reserva_id', titulo: 'Origen', tipo: 'ref', ref: 'origen_reserva', catalogo: 'origenes-reserva', etiqueta: 'nombre', requerido: true, defecto: 1 },
         { campo: 'notas', titulo: 'Notas', tipo: 'texto', max: 255 },
       ],
     },
     pedidos: {
       tabla: 'pedido', titulo: 'Pedidos', singular: 'Pedido', grupo: 'Registros', orden: 'desc',
-      escritura: ADMIN, lectura: ['Cajero'], busqueda: ['tipo', 'estado', 'notas', 'usuario_id'],
+      escritura: ADMIN, lectura: ['Cajero'], busqueda: ['tipo_pedido_id', 'estado_pedido_id', 'notas', 'usuario_id'],
       campos: [
         { campo: 'fecha', titulo: 'Fecha', tipo: 'fechahora' },
-        { campo: 'tipo', titulo: 'Tipo', tipo: 'opcion', opciones: ['mesa', 'llevar'], defecto: 'mesa', requerido: true },
+        { campo: 'tipo_pedido_id', titulo: 'Tipo', tipo: 'ref', ref: 'tipo_pedido', catalogo: 'tipos-pedido', etiqueta: 'nombre', requerido: true, defecto: 1 },
         { campo: 'mesa_id', titulo: 'Mesa', tipo: 'ref', ref: 'mesa', catalogo: 'mesas', etiqueta: 'numero' },
         { campo: 'usuario_id', titulo: 'Atendió', tipo: 'ref', ref: 'usuario', catalogo: 'usuarios', etiqueta: 'nombre', requerido: true },
-        { campo: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ['abierto', 'pagado', 'cancelado'], defecto: 'abierto', requerido: true },
-        { campo: 'total', titulo: 'Total', tipo: 'dinero', soloLectura: true },
+        { campo: 'estado_pedido_id', titulo: 'Estado', tipo: 'ref', ref: 'estado_pedido', catalogo: 'estados-pedido', etiqueta: 'nombre', requerido: true, defecto: 1 },
+        { campo: 'total', titulo: 'Total', tipo: 'dinero', soloLectura: true, calculado: true },
         { campo: 'notas', titulo: 'Notas', tipo: 'texto', max: 255 },
       ],
     },
@@ -105,7 +127,7 @@
         { campo: 'producto_id', titulo: 'Producto', tipo: 'ref', ref: 'producto', catalogo: 'productos', etiqueta: 'nombre', requerido: true },
         { campo: 'cantidad', titulo: 'Cantidad', tipo: 'numero', requerido: true, min: 1, max: 99 },
         { campo: 'precio_unitario', titulo: 'Precio unitario', tipo: 'dinero', min: 0, ayuda: 'Vacío = precio actual del producto' },
-        { campo: 'subtotal', titulo: 'Subtotal', tipo: 'dinero', soloLectura: true },
+        { campo: 'subtotal', titulo: 'Subtotal', tipo: 'dinero', soloLectura: true, calculado: true },
       ],
     },
     pagos: {
@@ -120,10 +142,16 @@
         { campo: 'fecha', titulo: 'Fecha', tipo: 'fechahora' },
       ],
     },
+    'estados-mesa': sistema('estado_mesa', 'Estados de mesa', 'Estado de mesa'),
+    'estados-reserva': sistema('estado_reserva', 'Estados de reserva', 'Estado de reserva'),
+    'origenes-reserva': sistema('origen_reserva', 'Orígenes de reserva', 'Origen de reserva'),
+    'tipos-pedido': sistema('tipo_pedido', 'Tipos de pedido', 'Tipo de pedido'),
+    'estados-pedido': sistema('estado_pedido', 'Estados de pedido', 'Estado de pedido'),
   };
 
   // Columnas únicas (se valida antes de guardar)
-  const UNICOS = { tipo_usuario: 'nombre', usuario: 'email', categoria: 'nombre', metodo_pago: 'nombre', mesa: 'numero' };
+  const UNICOS = { tipo_usuario: 'nombre', usuario: 'email', categoria: 'nombre', metodo_pago: 'nombre', mesa: 'numero', ubicacion: 'nombre',
+    estado_mesa: 'clave', estado_reserva: 'clave', origen_reserva: 'clave', tipo_pedido: 'clave', estado_pedido: 'clave' };
 
   const def = { CATALOGOS, UNICOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = def;

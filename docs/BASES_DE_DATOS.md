@@ -94,15 +94,24 @@ busca una app móvil con sincronización en tiempo real y sin servidor propio.
 3. **Si el curso exige MySQL o SQL Server:** basta con cambiar `DB_CLIENT`; las migraciones crean
    las mismas tablas.
 
-## Modelo de datos
+## Modelo de datos (tercera forma normal)
+
+El esquema tiene **17 tablas** y cumple la **tercera forma normal (3FN)**. La migración `migrations/20261111000000_esquema_inicial.js` crea una base nueva ya normalizada; `migrations/20261204000000_normalizar_3fn.js` convierte una base creada con el esquema anterior sin perder datos. El DDL de cada motor está en [`docs/sql/`](sql/).
 
 ```mermaid
 erDiagram
     TIPO_USUARIO ||--o{ USUARIO : clasifica
     USUARIO ||--o{ PEDIDO : registra
     CATEGORIA ||--o{ PRODUCTO : agrupa
-    MESA ||--o{ PEDIDO : "se sirve en"
+    UBICACION ||--o{ MESA : contiene
+    ESTADO_MESA ||--o{ MESA : "estado manual"
+    CLIENTE ||--o{ RESERVA : hace
     MESA ||--o{ RESERVA : "se reserva"
+    ESTADO_RESERVA ||--o{ RESERVA : califica
+    ORIGEN_RESERVA ||--o{ RESERVA : "llega por"
+    MESA ||--o{ PEDIDO : "se sirve en"
+    TIPO_PEDIDO ||--o{ PEDIDO : clasifica
+    ESTADO_PEDIDO ||--o{ PEDIDO : califica
     PEDIDO ||--|{ DETALLE_PEDIDO : contiene
     PRODUCTO ||--o{ DETALLE_PEDIDO : "se vende en"
     PEDIDO ||--o{ PAGO : "se liquida con"
@@ -141,32 +150,67 @@ erDiagram
         string nombre UK
         bool activo
     }
+    UBICACION {
+        int id PK
+        string nombre UK
+    }
+    ESTADO_MESA {
+        int id PK
+        string clave UK "disponible, reservada, fuera_servicio"
+        string nombre
+    }
     MESA {
         int id PK
         int numero UK
         int capacidad
-        string ubicacion
-        string estado
+        int ubicacion_id FK
+        int estado_mesa_id FK
+    }
+    CLIENTE {
+        int id PK
+        string nombre
+        string telefono
+        timestamp creado_en
+    }
+    ESTADO_RESERVA {
+        int id PK
+        string clave UK "pendiente, confirmada, completada, cancelada"
+        string nombre
+    }
+    ORIGEN_RESERVA {
+        int id PK
+        string clave UK "personal, web"
+        string nombre
     }
     RESERVA {
         int id PK
+        int cliente_id FK
         int mesa_id FK
-        string cliente_nombre
-        string cliente_telefono
         date fecha
         string hora
         int personas
-        string estado
+        int estado_reserva_id FK
+        int origen_reserva_id FK
         string notas
+        timestamp creado_en
+    }
+    TIPO_PEDIDO {
+        int id PK
+        string clave UK "mesa, llevar"
+        string nombre
+    }
+    ESTADO_PEDIDO {
+        int id PK
+        string clave UK "abierto, pagado, cancelado"
+        string nombre
     }
     PEDIDO {
         int id PK
         int mesa_id FK "nulo si es para llevar"
         int usuario_id FK
         timestamp fecha
-        string tipo "mesa | llevar"
-        string estado "abierto | pagado | cancelado"
-        decimal total
+        int tipo_pedido_id FK
+        int estado_pedido_id FK
         string notas
     }
     DETALLE_PEDIDO {
@@ -175,7 +219,6 @@ erDiagram
         int producto_id FK
         int cantidad
         decimal precio_unitario "precio al momento de la venta"
-        decimal subtotal
     }
     PAGO {
         int id PK
@@ -188,10 +231,27 @@ erDiagram
     }
 ```
 
+### Cómo se cumple cada forma normal
+
+**1FN: valores atómicos, sin grupos repetidos.** Cada columna guarda un solo valor. Los productos de un pedido no se guardan en una lista dentro de `pedido`, sino como filas de `detalle_pedido`, y los pagos van en filas de `pago`.
+
+**2FN: sin dependencias parciales.** Todas las tablas usan una llave primaria simple (`id`), así que ningún atributo puede depender de solo una parte de la llave. En `detalle_pedido`, `cantidad` y `precio_unitario` dependen del renglón completo, no solo del pedido o solo del producto.
+
+**3FN: sin dependencias transitivas ni datos derivados.** Ningún atributo no clave depende de otro atributo no clave:
+
+| Antes (desnormalizado) | Problema | Ahora (3FN) |
+|---|---|---|
+| `mesa.ubicacion` = 'Terraza' (texto) | El mismo texto se repetía en cada mesa; renombrar «Terraza» obligaba a editar todas | Tabla `ubicacion` + `mesa.ubicacion_id` |
+| `mesa.estado` = 'ocupada' / 'disponible'… | Valores de texto libres; «ocupada» además duplicaba un hecho que ya está en `pedido` | Tabla `estado_mesa` para el estado manual (disponible, reservada, fuera de servicio); «ocupada» **se calcula**: la mesa tiene un pedido abierto |
+| `reserva.cliente_nombre`, `reserva.cliente_telefono` | El nombre dependía del cliente, no de la reserva (`reserva → teléfono → nombre`): dependencia transitiva; un cliente con 10 reservas aparecía 10 veces | Tabla `cliente` + `reserva.cliente_id`; si el teléfono ya existe se reutiliza el cliente |
+| `reserva.estado`, `reserva.origen` (texto) | Texto repetido sin catálogo | Tablas `estado_reserva` y `origen_reserva` |
+| `pedido.tipo`, `pedido.estado` (texto) | Texto repetido sin catálogo | Tablas `tipo_pedido` y `estado_pedido` |
+| `pedido.total` | Dato derivado: es la suma de sus renglones y podía quedar desincronizado | Se elimina; el total se calcula con `SUM(cantidad * precio_unitario)` |
+| `detalle_pedido.subtotal` | Dato derivado: `cantidad × precio_unitario` | Se elimina; se calcula al consultar |
+
 **Decisiones de diseño**
-- `detalle_pedido.precio_unitario` guarda el precio del momento de la venta, para que cambiar
-  el precio de un producto no altere los reportes históricos.
-- Los catálogos tienen `activo`/`disponible`: un registro que ya se usó no se puede borrar
-  (la llave foránea lo impide y la API responde 409), pero se puede desactivar.
-- `reserva.hora` es texto `HH:MM` y `reserva.fecha` es `date`, porque así se comportan igual
-  en los cuatro motores. Una reserva ocupa la mesa 90 minutos para detectar choques.
+- `detalle_pedido.precio_unitario` **no** es redundante con `producto.precio`: guarda el precio del momento de la venta, para que cambiar el precio de un producto no altere los pedidos ni los reportes históricos.
+- `pago.monto` tampoco es derivado: registra el hecho de cuánto se cobró (podría haber pagos parciales o divididos).
+- Los catálogos de estados, tipos y orígenes tienen una `clave` fija que usa el código (`pagado`, `web`…) y un `nombre` que ve el usuario. Desde la app se puede cambiar el nombre (p. ej. «Pagado» → «Cobrado») y el cambio aparece en todos los registros sin tocarlos. Las filas del sistema no se pueden borrar ni cambiar de clave, pero se pueden agregar valores nuevos.
+- Los catálogos tienen `activo`/`disponible`: un registro que ya se usó no se puede borrar (la llave foránea lo impide y la API responde 409), pero se puede desactivar.
+- `reserva.hora` es texto `HH:MM` y `reserva.fecha` es `date`, porque así se comportan igual en los cuatro motores. Una reserva ocupa la mesa 90 minutos para detectar choques.

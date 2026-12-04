@@ -11,7 +11,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const diaISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const haceDias = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return diaISO(d); };
 const fechaLarga = (iso) => { const t = new Date(`${iso}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); };
-const etiqueta = (estado) => `<span class="etiqueta e-${esc(estado)}">${esc(String(estado).replace('_', ' '))}</span>`;
+// Sello de estado: el color sale de la clave fija; el texto, del nombre del catálogo si se tiene
+const etiqueta = (clave, nombre) => `<span class="etiqueta e-${esc(clave)}">${esc(nombre ?? String(clave).replace('_', ' '))}</span>`;
 
 async function api(ruta, opciones = {}) {
   const r = await fetch(`/api${ruta}`, {
@@ -399,12 +400,14 @@ function tarjetaMesa(m) {
   </button>`;
 }
 function enlazarMesas(raiz, mesas) {
-  raiz.addEventListener('click', (e) => {
+  raiz.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-mesa]'); if (!b) return;
     const m = mesas.find((x) => x.id === Number(b.dataset.mesa));
     if (m.pedido_abierto) return modalPedido(m.pedido_abierto.id);
+    const estados = await api('/catalogos/estados-mesa').catch(() => [{ clave: m.estado_manual, nombre: m.estado_manual_nombre }]);
     const mm = modal.abrir(`Mesa ${m.numero}`, `<p class="muted">${m.capacidad} personas · ${esc(m.ubicacion || '')} · ${etiqueta(m.estado)}</p>
-      <label>Cambiar estado<select id="m-estado">${['disponible', 'ocupada', 'reservada', 'fuera_servicio'].map((s) => `<option ${s === m.estado ? 'selected' : ''} value="${s}">${s.replace('_', ' ')}</option>`).join('')}</select></label>`,
+      <label>Cambiar estado<select id="m-estado">${estados.map((s) => `<option ${s.clave === m.estado_manual ? 'selected' : ''} value="${esc(s.clave)}">${esc(s.nombre)}</option>`).join('')}</select>
+      <small class="ayuda">«Ocupada» se marca sola mientras la mesa tiene un pedido abierto.</small></label>`,
     '<button class="btn" id="m-guardar">Guardar estado</button><button class="btn btn--primario" id="m-pedido">Nuevo pedido en esta mesa</button>');
     $('#m-pedido', mm).disabled = m.estado === 'fuera_servicio';
     $('#m-pedido', mm).addEventListener('click', () => { sessionStorage.setItem('mesa-pos', m.id); modal.cerrar(); location.hash = '#/pos'; });
@@ -466,7 +469,7 @@ async function vistaReservas(raiz) {
 }
 
 async function modalReserva(r, fechaDefecto, alGuardar) {
-  const mesas = await api('/catalogos/mesas');
+  const [mesas, estadosR] = await Promise.all([api('/catalogos/mesas'), api('/catalogos/estados-reserva')]);
   const m = modal.abrir(r ? `Editar reserva ${folio(r.id)}` : 'Nueva reserva', `
     <form id="f-res" class="form-2">
       <label style="grid-column:1/-1">Cliente<input name="cliente_nombre" required maxlength="100" value="${esc(r?.cliente_nombre || '')}"></label>
@@ -475,7 +478,7 @@ async function modalReserva(r, fechaDefecto, alGuardar) {
       <label>Fecha<input name="fecha" type="date" required min="${r ? '' : diaISO()}" value="${r?.fecha || (fechaDefecto < diaISO() ? diaISO() : fechaDefecto)}"></label>
       <label>Hora<input name="hora" type="time" required min="07:00" max="21:00" step="900" value="${r?.hora || '13:00'}"></label>
       <label style="grid-column:1/-1">Mesa<select name="mesa_id" required></select><small class="muted" id="disp"></small></label>
-      ${r ? `<label>Estado<select name="estado">${['pendiente', 'confirmada', 'completada', 'cancelada'].map((s) => `<option ${s === r.estado ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : ''}
+      ${r ? `<label>Estado<select name="estado">${estadosR.map((s) => `<option ${s.clave === r.estado ? 'selected' : ''} value="${esc(s.clave)}">${esc(s.nombre)}</option>`).join('')}</select></label>` : ''}
       <label style="grid-column:1/-1">Notas<input name="notas" maxlength="255" value="${esc(r?.notas || '')}" placeholder="Cumpleaños, silla para bebé…"></label>
     </form><p class="error" id="r-error"></p>`,
   `${r ? '<button class="btn btn--peligro" id="r-borrar" style="margin-right:auto">Eliminar</button>' : ''}<button class="btn" data-cerrar>Volver</button><button class="btn btn--primario" id="r-ok">Guardar</button>`);
@@ -487,7 +490,7 @@ async function modalReserva(r, fechaDefecto, alGuardar) {
     const actual = r?.mesa_id && datos.fecha === r.fecha ? r.mesa_id : null;
     const ids = new Set(libres.map((x) => x.id)); if (actual) ids.add(actual);
     const previo = f.mesa_id.value || actual;
-    f.mesa_id.innerHTML = mesas.filter((x) => ids.has(x.id)).map((x) => `<option value="${x.id}">Mesa ${x.numero} · ${x.capacidad} pers. · ${esc(x.ubicacion || '')}</option>`).join('')
+    f.mesa_id.innerHTML = mesas.filter((x) => ids.has(x.id)).map((x) => `<option value="${x.id}">Mesa ${x.numero} · ${x.capacidad} pers. · ${esc(x.ubicacion_id__etiqueta || '')}</option>`).join('')
       || '<option value="">Sin mesas disponibles</option>';
     if (previo && ids.has(Number(previo))) f.mesa_id.value = previo;
     $('#disp', m).textContent = `${ids.size} mesa(s) disponibles para ${datos.personas} persona(s) a las ${datos.hora}`;
@@ -644,13 +647,13 @@ async function vistaCatalogo(raiz, clave) {
 
   const valor = (f, c) => {
     const v = f[c.campo];
+    if (c.tipo === 'ref' && f[`${c.campo}__clave`]) return etiqueta(f[`${c.campo}__clave`], f[`${c.campo}__etiqueta`]);
     if (c.tipo === 'ref') return c.etiqueta === 'id' ? (v ? `<span class="folio">${folio(v)}</span>` : '') : esc(f[`${c.campo}__etiqueta`] ?? '');
     if (c.tipo === 'booleano') return v ? '<span class="etiqueta e-ok">Sí</span>' : '<span class="etiqueta">No</span>';
     if (c.tipo === 'dinero') return v == null ? '' : $$m(v);
     if (c.tipo === 'fecha') return fechaCorta(v);
     if (c.tipo === 'fechahora') return fechaHora(v);
-    if (c.campo === 'estado') return etiqueta(v);
-    if (c.campo === 'origen' && v === 'web') return '<span class="etiqueta e-web">web</span>';
+    if (c.campo === 'clave') return `<code>${esc(v)}</code>`;
     return esc(v ?? '');
   };
 
@@ -701,7 +704,7 @@ async function vistaCatalogo(raiz, clave) {
       case 'booleano': return `<label class="check"><input type="checkbox" name="${c.campo}" ${v ?? c.defecto ? 'checked' : ''}> ${esc(c.titulo)}</label>`;
       case 'ref':
         if (refs[c.campo]) {
-          return `<label>${et}<select name="${c.campo}" ${req}><option value="">Selecciona…</option>${refs[c.campo].map((o) => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o[c.etiqueta])}${c.ref === 'mesa' ? ` · ${o.capacidad} pers. · ${esc(o.ubicacion || '')}` : ''}</option>`).join('')}</select>${ayuda}</label>`;
+          return `<label>${et}<select name="${c.campo}" ${req}><option value="">Selecciona…</option>${refs[c.campo].map((o) => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o[c.etiqueta])}${c.ref === 'mesa' ? ` · ${o.capacidad} pers. · ${esc(o.ubicacion_id__etiqueta || '')}` : ''}${c.ref === 'cliente' && o.telefono ? ` · ${esc(o.telefono)}` : ''}</option>`).join('')}</select>${ayuda}</label>`;
         }
         return `<label>${et}<input type="number" name="${c.campo}" min="1" step="1" ${req} value="${esc(v ?? '')}" placeholder="${c.ref === 'pedido' ? 'Número de folio, p. ej. 961' : 'ID'}">${ayuda}</label>`;
       case 'opcion': return `<label>${et}<select name="${c.campo}" ${req}>${req ? '' : '<option value="">—</option>'}${c.opciones.map((o) => `<option ${o === v ? 'selected' : ''} value="${o}">${o.replace('_', ' ')}</option>`).join('')}</select>${ayuda}</label>`;

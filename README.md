@@ -26,6 +26,8 @@ cp .env.example .env
 npm start
 ```
 
+Si ya tenías una base de una versión anterior, al arrancar se convierte sola al esquema normalizado (3FN) sin perder datos.
+
 Abre <http://localhost:3000> para ver el **sitio público** y <http://localhost:3000/app/> para la **app del personal**. La primera vez se crean las tablas y se cargan **datos de
 demostración**: 20 productos, 12 mesas, unos 45 días de ventas y reservas.
 
@@ -58,15 +60,14 @@ El flujo `.github/workflows/pages.yml` publica la carpeta `public/` en cada push
 
 ## Administrar tablas (CRUD)
 
-En la app, el menú **Catálogos** y **Registros (tablas)** da acceso a las 10 tablas, cada una con **buscar** (en el servidor, con paginación de 25), **crear**, **modificar** y **eliminar**. La definición de cada tabla vive en `public/js/catalogos-def.js` (la comparten el servidor y el modo demo) y sus reglas en `src/catalogos.js`:
+El esquema está en **tercera forma normal** (17 tablas; detalle y diagrama ER en [docs/BASES_DE_DATOS.md](docs/BASES_DE_DATOS.md#modelo-de-datos-tercera-forma-normal)). En la app, los grupos **Catálogos**, **Registros (tablas)** y **Catálogos del sistema** del menú dan acceso a las 17 tablas, cada una con **buscar** (en el servidor, con paginación de 25), **crear**, **modificar** y **eliminar**. La definición de cada tabla vive en `public/js/catalogos-def.js` (la comparten el servidor y el modo demo) y sus reglas en `src/catalogos.js`:
 
-| Tabla | Quién modifica | Reglas |
+| Tablas | Quién modifica | Reglas |
 |---|---|---|
-| Tipos de usuario, Usuarios, Categorías, Productos, Métodos de pago, Mesas | Administrador | Nombres/correo/número únicos; no se borra un registro en uso (se desactiva) |
-| Reservas | Todo el personal | Mismas validaciones que la agenda: capacidad, horario 7–21 h y choques de 90 min |
-| Pedidos | Administrador | El total lo calcula el sistema; eliminar borra sus renglones y pagos; la mesa se marca ocupada/libre según los pedidos abiertos |
-| Detalle de pedidos | Administrador | Precio vacío = precio actual del producto; subtotal y total del pedido se recalculan |
-| Pagos | Administrador | Fecha vacía = ahora |
+| Tipos de usuario, Usuarios, Categorías, Productos, Métodos de pago, Mesas, Ubicaciones | Administrador | Nombres/correo/número únicos; no se borra un registro en uso (se desactiva) |
+| Clientes, Reservas | Todo el personal | Reservas con las validaciones de la agenda: capacidad, horario 7–21 h y choques de 90 min; un cliente se reutiliza por teléfono |
+| Pedidos, Detalle de pedidos, Pagos | Administrador | Total y subtotales calculados (no se guardan); eliminar un pedido borra sus renglones y pagos; precio vacío = precio actual del producto |
+| Estados de mesa, Estados de reserva, Orígenes de reserva, Tipos de pedido, Estados de pedido | Administrador | Clave fija + nombre editable; los valores del sistema no se borran ni cambian de clave |
 
 ## Base de datos
 
@@ -123,7 +124,7 @@ garage-cafe/
 | `GET` | `/api/publico/carta`, `/api/publico/mesas`, `/api/publico/disponibilidad` | Sitio público, sin sesión |
 | `POST` | `/api/publico/reservas` | Reserva en línea: asigna la mesa más chica que quepa y devuelve el folio (máximo 8 por hora por IP) |
 | `POST` | `/api/login`, `/api/logout` | Iniciar o cerrar sesión |
-| `GET/POST/PUT/DELETE` | `/api/catalogos/:tabla[/:id]` | CRUD de las 10 tablas: `tipos-usuario`, `usuarios`, `categorias`, `productos`, `metodos-pago`, `mesas`, `reservas`, `pedidos`, `detalle-pedido`, `pagos`. Búsqueda y paginación con `?q=texto&pagina=1&limite=25` |
+| `GET/POST/PUT/DELETE` | `/api/catalogos/:tabla[/:id]` | CRUD de las 17 tablas (`tipos-usuario`, `usuarios`, `categorias`, `productos`, `metodos-pago`, `mesas`, `ubicaciones`, `clientes`, `reservas`, `pedidos`, `detalle-pedido`, `pagos`, `estados-mesa`, `estados-reserva`, `origenes-reserva`, `tipos-pedido`, `estados-pedido`). Búsqueda y paginación con `?q=texto&pagina=1&limite=25` |
 | `GET/POST` | `/api/pedidos` | Listar (`?estado=&desde=&hasta=`) o crear `{tipo, mesa_id, items:[{producto_id,cantidad}]}` |
 | `PUT` | `/api/pedidos/:id/items` | Reemplazar los productos de un pedido abierto |
 | `POST` | `/api/pedidos/:id/pagar` | `{metodo_pago_id, propina, recibido, referencia}` |
@@ -142,8 +143,8 @@ garage-cafe/
 | 10, 14, 17 | Pedidos y Pagos (RF, CU, DS) | `src/routes/pedidos.js`, vistas *Punto de venta* y *Pedidos* |
 | 11, 15, 18 | Reservas y Mesas (RF, CU, DS) | `src/routes/reservas.js`, `src/routes/mesas.js`, vistas *Reservas* y *Mesas* |
 | 12 | Requerimientos no funcionales | Roles, bcrypt, diseño adaptable, cuatro motores de BD, pruebas |
-| 19 | Diagrama de base de datos | `migrations/`, `docs/BASES_DE_DATOS.md` (diagrama ER) |
-| 20–29 | Catálogos: Usuarios, TipoUsuario, Pedido, DetallePedido, Pago, Productos, Categoría, MetodoPago, Mesa, Reserva | CRUD con búsqueda en las 10 tablas (`/api/catalogos/:tabla`, vista «Administrar tablas») |
+| 19 | Diagrama de base de datos | `migrations/`, `docs/BASES_DE_DATOS.md` (diagrama ER en 3FN) |
+| 20–29 | Catálogos: Usuarios, TipoUsuario, Pedido, DetallePedido, Pago, Productos, Categoría, MetodoPago, Mesa, Reserva | CRUD con búsqueda en las 17 tablas (`/api/catalogos/:tabla`, vista «Administrar tablas») |
 | 30–39 | Reportes de cada catálogo | *Reportes → Reportes por catálogo* (CSV e impresión) |
 | 40 | Ventas e ingresos por pedido | *Reportes → Ventas e ingresos* |
 | 41 | Ocupación de mesas y reservaciones | *Reportes → Ocupación y reservas* |

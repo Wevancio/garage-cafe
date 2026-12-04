@@ -1,22 +1,32 @@
-// Tablas administrables: definición compartida + reglas de negocio del servidor.
+// Tablas administrables: definición compartida + reglas de negocio del servidor (esquema 3FN).
 const db = require('./db');
 const { CATALOGOS, UNICOS } = require('../public/js/catalogos-def');
-const { ErrorValidacion, dinero } = require('./util');
+const { ErrorValidacion } = require('./util');
+const { esDelSistema } = require('./catalogos-sistema');
+const { olvidar, totalPedido } = require('./claves');
 
-// Recalcula pedido.total a partir de sus renglones
-async function recalcularTotal(trx, pedidoId) {
-  if (!pedidoId) return;
-  const r = await trx('detalle_pedido').where('pedido_id', pedidoId).sum({ s: 'subtotal' }).first();
-  await trx('pedido').where('id', pedidoId).update({ total: dinero(r?.s || 0) });
-}
-
-// Mesa ocupada ⇔ tiene un pedido abierto (respeta «reservada» y «fuera de servicio»)
-async function sincronizarMesas(trx) {
-  const abiertas = (await trx('pedido').where('estado', 'abierto').whereNotNull('mesa_id').select('mesa_id')).map((p) => p.mesa_id);
-  if (abiertas.length) await trx('mesa').whereIn('id', abiertas).whereNot('estado', 'fuera_servicio').update({ estado: 'ocupada' });
-  const q = trx('mesa').where('estado', 'ocupada');
-  if (abiertas.length) q.whereNotIn('id', abiertas);
-  await q.update({ estado: 'disponible' });
+// Reglas para los catálogos del sistema: sus filas base no se borran ni cambian de clave
+function reglasSistema(tabla) {
+  return {
+    async validar(fila, { id, creando }) {
+      fila.clave = String(fila.clave || '').trim().toLowerCase().replace(/\s+/g, '_');
+      if (!/^[a-z0-9_]+$/.test(fila.clave)) throw new ErrorValidacion('La clave solo admite minúsculas, números y guion bajo');
+      if (!creando) {
+        const antes = await db(tabla).where('id', id).first();
+        if (esDelSistema(tabla, antes.clave) && antes.clave !== fila.clave) {
+          throw new ErrorValidacion(`«${antes.clave}» es una clave del sistema y no se puede cambiar (sí puedes cambiar el nombre)`);
+        }
+      }
+      return fila;
+    },
+    async eliminar(trx, id) {
+      const fila = await trx(tabla).where('id', id).first();
+      if (esDelSistema(tabla, fila.clave)) throw new ErrorValidacion(`«${fila.nombre}» es parte del sistema y no se puede eliminar`, 409);
+      return trx(tabla).where('id', id).del();
+    },
+    async despues() { olvidar(tabla); },
+    avisoEliminar: 'Los valores del sistema no se pueden eliminar.',
+  };
 }
 
 const REGLAS = {
@@ -24,41 +34,34 @@ const REGLAS = {
     // Mismas reglas que la agenda: capacidad, horario y choques de 90 min
     async validar(fila, { id }) {
       const reservas = require('./routes/reservas');
-      const r = await reservas.validar(fila, id);
-      return { ...r, origen: fila.origen || 'personal' };
+      return reservas.validar(fila, id);
     },
   },
   pedidos: {
+    // total = suma de los renglones (no se guarda)
+    calculados: (alias) => [totalPedido(alias)],
     async validar(fila, { creando }) {
-      if (fila.tipo === 'llevar') fila.mesa_id = null;
+      const tp = await db('tipo_pedido').where('id', fila.tipo_pedido_id).first();
+      if (tp.clave === 'llevar') fila.mesa_id = null;
       else if (!fila.mesa_id) throw new ErrorValidacion('Un pedido en mesa necesita mesa');
       if (!fila.fecha) { if (creando) fila.fecha = new Date(); else delete fila.fecha; }
-      if (creando) fila.total = 0;
       return fila;
     },
-    async despues(trx) { await sincronizarMesas(trx); },
     // Borra en cascada sus renglones y pagos
     async eliminar(trx, id) {
       await trx('pago').where('pedido_id', id).del();
       await trx('detalle_pedido').where('pedido_id', id).del();
-      const n = await trx('pedido').where('id', id).del();
-      await sincronizarMesas(trx);
-      return n;
+      return trx('pedido').where('id', id).del();
     },
     avisoEliminar: 'Se eliminarán también sus productos y pagos.',
   },
   'detalle-pedido': {
+    // subtotal = cantidad × precio_unitario (no se guarda)
+    calculados: (alias) => [db.raw(`${alias}.cantidad * ${alias}.precio_unitario as subtotal`)],
     async validar(fila) {
-      const pr = await db('producto').where('id', fila.producto_id).first();
-      if (fila.precio_unitario == null) fila.precio_unitario = Number(pr.precio);
-      fila.subtotal = dinero(fila.precio_unitario * fila.cantidad);
+      if (fila.precio_unitario == null) fila.precio_unitario = Number((await db('producto').where('id', fila.producto_id).first()).precio);
       return fila;
     },
-    async despues(trx, { antes, despues }) {
-      await recalcularTotal(trx, antes?.pedido_id);
-      if (despues?.pedido_id !== antes?.pedido_id) await recalcularTotal(trx, despues?.pedido_id);
-    },
-    avisoEliminar: 'El total del pedido se recalculará.',
   },
   pagos: {
     async validar(fila, { creando }) {
@@ -67,7 +70,9 @@ const REGLAS = {
     },
   },
 };
-
+for (const [clave, def] of Object.entries(CATALOGOS)) {
+  if (def.grupo === 'Catálogos del sistema') Object.assign(def, reglasSistema(def.tabla));
+}
 for (const [clave, reglas] of Object.entries(REGLAS)) Object.assign(CATALOGOS[clave], reglas);
 
-module.exports = { CATALOGOS, UNICOS, recalcularTotal, sincronizarMesas };
+module.exports = { CATALOGOS, UNICOS };

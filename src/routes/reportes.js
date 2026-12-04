@@ -4,6 +4,9 @@ const db = require('../db');
 const { requiereRol, ROLES } = require('../auth');
 const { asincrono, ErrorValidacion, rango, dinero, diaISO, aCSV } = require('../util');
 
+const { mesasConEstado } = require('../consultas');
+const { totalPedido } = require('../claves');
+
 const router = express.Router();
 
 function dias(desde, hasta) {
@@ -17,9 +20,9 @@ router.get('/resumen', asincrono(async (req, res) => {
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
   const [pagosHoy, abiertos, reservasHoy, mesas] = await Promise.all([
     db('pago').where('fecha', '>=', ini).select('monto', 'propina'),
-    db('pedido').where('estado', 'abierto').count({ n: '*' }).first(),
-    db('reserva').where('fecha', diaISO(ini)).whereIn('estado', ['pendiente', 'confirmada']).count({ n: '*' }).first(),
-    db('mesa').select('estado'),
+    db('pedido as p').join('estado_pedido as ep', 'ep.id', 'p.estado_pedido_id').where('ep.clave', 'abierto').count({ n: '*' }).first(),
+    db('reserva as r').join('estado_reserva as er', 'er.id', 'r.estado_reserva_id').where('r.fecha', diaISO(ini)).whereIn('er.clave', ['pendiente', 'confirmada']).count({ n: '*' }).first(),
+    mesasConEstado(),
   ]);
   const ventas = dinero(pagosHoy.reduce((s, p) => s + Number(p.monto), 0));
   res.json({
@@ -36,8 +39,9 @@ const soloReportes = requiereRol(ROLES.CAJERO);
 router.get('/ventas', soloReportes, asincrono(async (req, res) => {
   const { desde, hasta } = rango(req.query);
   const filas = await db('pedido as p').join('pago as pg', 'pg.pedido_id', 'p.id').join('metodo_pago as mp', 'mp.id', 'pg.metodo_pago_id')
-    .where('p.estado', 'pagado').whereBetween('pg.fecha', [desde, hasta])
-    .select('p.id', 'p.tipo', 'pg.monto', 'pg.propina', 'pg.fecha', 'mp.nombre as metodo');
+    .join('estado_pedido as ep', 'ep.id', 'p.estado_pedido_id').join('tipo_pedido as tp', 'tp.id', 'p.tipo_pedido_id')
+    .where('ep.clave', 'pagado').whereBetween('pg.fecha', [desde, hasta])
+    .select('p.id', 'tp.clave as tipo', 'pg.monto', 'pg.propina', 'pg.fecha', 'mp.nombre as metodo');
   const porDia = Object.fromEntries(dias(desde, hasta).map((d) => [d, { fecha: d, ingresos: 0, pedidos: 0 }]));
   const porMetodo = {}; const porHora = Array.from({ length: 24 }, (_, h) => ({ hora: h, ingresos: 0, pedidos: 0 }));
   const porTipo = { mesa: 0, llevar: 0 };
@@ -65,9 +69,11 @@ router.get('/ventas', soloReportes, asincrono(async (req, res) => {
 router.get('/ocupacion', soloReportes, asincrono(async (req, res) => {
   const { desde, hasta } = rango(req.query);
   const [mesas, reservas, pedidos] = await Promise.all([
-    db('mesa').orderBy('numero'),
-    db('reserva').whereBetween('fecha', [diaISO(desde), diaISO(hasta)]),
-    db('pedido').whereNotNull('mesa_id').where('estado', 'pagado').whereBetween('fecha', [desde, hasta]).select('mesa_id', 'fecha'),
+    mesasConEstado(),
+    db('reserva as r').join('estado_reserva as er', 'er.id', 'r.estado_reserva_id').whereBetween('r.fecha', [diaISO(desde), diaISO(hasta)])
+      .select('r.id', 'r.mesa_id', 'r.fecha', 'r.personas', 'er.clave as estado'),
+    db('pedido as p').join('estado_pedido as ep', 'ep.id', 'p.estado_pedido_id').whereNotNull('p.mesa_id').where('ep.clave', 'pagado')
+      .whereBetween('p.fecha', [desde, hasta]).select('p.mesa_id', 'p.fecha'),
   ]);
   const listaDias = dias(desde, hasta);
   const porDia = Object.fromEntries(listaDias.map((d) => [d, { fecha: d, reservas: 0, personas: 0, pedidos_mesa: 0 }]));
@@ -106,12 +112,13 @@ router.get('/productos', soloReportes, asincrono(async (req, res) => {
   const limite = Math.min(50, Number(req.query.limite) || 10);
   const base = () => db('detalle_pedido as d').join('pedido as p', 'p.id', 'd.pedido_id')
     .join('producto as pr', 'pr.id', 'd.producto_id').join('categoria as c', 'c.id', 'pr.categoria_id')
-    .where('p.estado', 'pagado').whereBetween('p.fecha', [desde, hasta]);
+    .join('estado_pedido as ep', 'ep.id', 'p.estado_pedido_id')
+    .where('ep.clave', 'pagado').whereBetween('p.fecha', [desde, hasta]);
   const [productos, categorias] = await Promise.all([
     base().groupBy('pr.id', 'pr.nombre', 'c.nombre')
-      .select('pr.id', 'pr.nombre', 'c.nombre as categoria').sum({ cantidad: 'd.cantidad' }).sum({ ingresos: 'd.subtotal' })
+      .select('pr.id', 'pr.nombre', 'c.nombre as categoria').sum({ cantidad: 'd.cantidad' }).select(db.raw('SUM(d.cantidad * d.precio_unitario) as ingresos'))
       .orderBy('cantidad', 'desc'),
-    base().groupBy('c.nombre').select('c.nombre as categoria').sum({ cantidad: 'd.cantidad' }).sum({ ingresos: 'd.subtotal' })
+    base().groupBy('c.nombre').select('c.nombre as categoria').sum({ cantidad: 'd.cantidad' }).select(db.raw('SUM(d.cantidad * d.precio_unitario) as ingresos'))
       .orderBy('ingresos', 'desc'),
   ]);
   const norm = (x) => ({ ...x, cantidad: Number(x.cantidad), ingresos: dinero(x.ingresos) });
@@ -136,10 +143,11 @@ const REPORTES_CATALOGO = {
     .groupBy('t.id', 't.nombre', 't.descripcion').select('t.id', 't.nombre', 't.descripcion').count({ usuarios: 'u.id' }).orderBy('t.id'),
     cols: [['id', 'ID'], ['nombre', 'Nombre'], ['descripcion', 'Descripción'], ['usuarios', 'Usuarios']] },
   pedidos: { titulo: 'Pedidos', fecha: 'p.fecha', q: () => db('pedido as p').leftJoin('mesa as m', 'm.id', 'p.mesa_id').join('usuario as u', 'u.id', 'p.usuario_id')
-    .select('p.id', 'p.fecha', 'p.tipo', 'p.estado', 'm.numero as mesa', 'u.nombre as atendio', 'p.total').orderBy('p.id', 'desc'),
+    .join('tipo_pedido as tp', 'tp.id', 'p.tipo_pedido_id').join('estado_pedido as ep', 'ep.id', 'p.estado_pedido_id')
+    .select('p.id', 'p.fecha', 'tp.nombre as tipo', 'ep.clave as estado', 'm.numero as mesa', 'u.nombre as atendio', totalPedido('p')).orderBy('p.id', 'desc'),
     cols: [['id', 'Pedido'], ['fecha', 'Fecha'], ['tipo', 'Tipo'], ['estado', 'Estado'], ['mesa', 'Mesa'], ['atendio', 'Atendió'], ['total', 'Total']] },
   'detalle-pedido': { titulo: 'Detalle de pedidos', fecha: 'p.fecha', q: () => db('detalle_pedido as d').join('pedido as p', 'p.id', 'd.pedido_id').join('producto as pr', 'pr.id', 'd.producto_id')
-    .select('d.id', 'd.pedido_id', 'p.fecha', 'pr.nombre as producto', 'd.cantidad', 'd.precio_unitario', 'd.subtotal').orderBy('d.id', 'desc'),
+    .select('d.id', 'd.pedido_id', 'p.fecha', 'pr.nombre as producto', 'd.cantidad', 'd.precio_unitario', db.raw('d.cantidad * d.precio_unitario as subtotal')).orderBy('d.id', 'desc'),
     cols: [['id', 'ID'], ['pedido_id', 'Pedido'], ['fecha', 'Fecha'], ['producto', 'Producto'], ['cantidad', 'Cantidad'], ['precio_unitario', 'Precio'], ['subtotal', 'Subtotal']] },
   pagos: { titulo: 'Pagos', fecha: 'pg.fecha', q: () => db('pago as pg').join('metodo_pago as mp', 'mp.id', 'pg.metodo_pago_id')
     .select('pg.id', 'pg.pedido_id', 'pg.fecha', 'mp.nombre as metodo', 'pg.monto', 'pg.propina', 'pg.referencia').orderBy('pg.id', 'desc'),
@@ -153,10 +161,14 @@ const REPORTES_CATALOGO = {
   'metodos-pago': { titulo: 'Métodos de pago', q: () => db('metodo_pago as mp').leftJoin('pago as pg', 'pg.metodo_pago_id', 'mp.id')
     .groupBy('mp.id', 'mp.nombre', 'mp.activo').select('mp.id', 'mp.nombre', 'mp.activo').count({ pagos: 'pg.id' }).sum({ total: 'pg.monto' }).orderBy('mp.id'),
     cols: [['id', 'ID'], ['nombre', 'Método'], ['activo', 'Activo'], ['pagos', 'Pagos'], ['total', 'Total cobrado']] },
-  mesas: { titulo: 'Mesas', q: () => db('mesa').select('id', 'numero', 'capacidad', 'ubicacion', 'estado').orderBy('numero'),
+  mesas: { titulo: 'Mesas', q: () => mesasConEstado(),
     cols: [['numero', 'Mesa'], ['capacidad', 'Capacidad'], ['ubicacion', 'Ubicación'], ['estado', 'Estado']] },
-  reservas: { titulo: 'Reservas', fechaDia: 'r.fecha', q: () => db('reserva as r').join('mesa as m', 'm.id', 'r.mesa_id')
-    .select('r.id', 'r.fecha', 'r.hora', 'r.cliente_nombre', 'r.cliente_telefono', 'm.numero as mesa', 'r.personas', 'r.estado').orderBy('r.fecha', 'desc').orderBy('r.hora'),
+  clientes: { titulo: 'Clientes', q: () => db('cliente as c').leftJoin('reserva as r', 'r.cliente_id', 'c.id')
+    .groupBy('c.id', 'c.nombre', 'c.telefono').select('c.id', 'c.nombre', 'c.telefono').count({ reservas: 'r.id' }).orderBy('c.nombre'),
+    cols: [['id', 'ID'], ['nombre', 'Cliente'], ['telefono', 'Teléfono'], ['reservas', 'Reservas']] },
+  reservas: { titulo: 'Reservas', fechaDia: 'r.fecha', q: () => db('reserva as r').join('mesa as m', 'm.id', 'r.mesa_id').join('cliente as c', 'c.id', 'r.cliente_id')
+    .join('estado_reserva as er', 'er.id', 'r.estado_reserva_id')
+    .select('r.id', 'r.fecha', 'r.hora', 'c.nombre as cliente_nombre', 'c.telefono as cliente_telefono', 'm.numero as mesa', 'r.personas', 'er.clave as estado').orderBy('r.fecha', 'desc').orderBy('r.hora'),
     cols: [['id', 'ID'], ['fecha', 'Fecha'], ['hora', 'Hora'], ['cliente_nombre', 'Cliente'], ['cliente_telefono', 'Teléfono'], ['mesa', 'Mesa'], ['personas', 'Personas'], ['estado', 'Estado']] },
 };
 
@@ -176,12 +188,12 @@ router.get('/catalogo/:clave', soloReportes, asincrono(async (req, res) => {
     if (def.fecha) q.whereBetween(def.fecha, [desde, hasta]);
     else q.whereBetween(def.fechaDia, [diaISO(desde), diaISO(hasta)]);
   }
-  const filas = (await q.limit(5000)).map((f) => {
+  const filas = (await (typeof q.limit === 'function' ? q.limit(5000) : q)).map((f) => {
     const o = { ...f };
     if ('fecha' in o) o.fecha = def.fechaDia ? (o.fecha instanceof Date ? diaISO(o.fecha) : String(o.fecha).slice(0, 10)) : db.aFecha(o.fecha);
     for (const k of ['activo', 'disponible']) if (k in o) o[k] = o[k] ? 'Sí' : 'No';
     for (const k of ['total', 'monto', 'propina', 'precio', 'precio_unitario', 'subtotal']) if (k in o && o[k] != null) o[k] = Number(o[k]);
-    for (const k of ['usuarios', 'productos', 'pagos']) if (k in o) o[k] = Number(o[k]);
+    for (const k of ['usuarios', 'productos', 'pagos', 'reservas']) if (k in o) o[k] = Number(o[k]);
     return o;
   });
   const columnas = def.cols.map(([campo, titulo]) => ({ campo, titulo }));

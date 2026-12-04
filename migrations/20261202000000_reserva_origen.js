@@ -1,5 +1,8 @@
-// Distingue las reservas hechas por el personal de las que llegan del sitio público
-exports.up = (knex) => knex.schema.alterTable('reserva', (t) => {
-  t.string('origen', 10).notNullable().defaultTo('personal'); // personal | web
-});
-exports.down = (knex) => knex.schema.alterTable('reserva', (t) => t.dropColumn('origen'));
+// Bases creadas antes de la normalización: agrega reserva.origen (texto).
+// En el esquema normalizado no aplica (el origen vive en origen_reserva).
+exports.up = async (knex) => {
+  if (await knex.schema.hasColumn('reserva', 'origen_reserva_id')) return;
+  if (await knex.schema.hasColumn('reserva', 'origen')) return;
+  await knex.schema.alterTable('reserva', (t) => { t.string('origen', 10).notNullable().defaultTo('personal'); });
+};
+exports.down = async () => {};

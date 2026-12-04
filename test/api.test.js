@@ -42,7 +42,7 @@ test('flujo de pedido: crear, editar, cobrar y liberar mesa', async () => {
   assert.equal((await api(`/pedidos/${c.data.id}/pagar`, { method: 'POST', body: { metodo_pago_id: 1, recibido: 100 } })).status, 400);
   const p = await api(`/pedidos/${c.data.id}/pagar`, { method: 'POST', body: { metodo_pago_id: 1, recibido: 200, propina: 15 } });
   assert.equal(p.data.estado, 'pagado'); assert.equal(p.data.pagos[0].propina, 15);
-  assert.equal((await db('mesa').where('id', 1).first()).estado, 'disponible');
+  assert.equal((await api('/mesas/estado')).data.find((m) => m.id === 1).estado, 'disponible');
 });
 
 test('reservas: valida capacidad y choques de horario', async () => {
@@ -92,16 +92,17 @@ test('sitio público: carta, mesas y reserva en línea con folio', async () => {
   const folio = await r.json();
   assert.equal(folio.zona, 'Terraza');
   const guardada = await db('reserva').where('id', folio.folio).first();
-  assert.equal(guardada.origen, 'web'); assert.equal(guardada.estado, 'pendiente');
+  assert.equal((await db('origen_reserva').where('id', guardada.origen_reserva_id).first()).clave, 'web');
+  assert.equal((await db('estado_reserva').where('id', guardada.estado_reserva_id).first()).clave, 'pendiente');
   // La misma mesa ya no está libre a esa hora
   const d = await (await sinSesion(`/publico/disponibilidad?fecha=${manana()}&hora=16:30&personas=8`)).json();
   assert.ok(typeof d.disponibles === 'number');
 });
 
-test('CRUD completo y búsqueda en las 10 tablas', async () => {
+test('CRUD completo y búsqueda en las 17 tablas', async () => {
   await api('/login', { method: 'POST', body: { email: 'admin@garagecafe.mx', password: 'garage123' } });
   const meta = (await api('/catalogos')).data;
-  assert.equal(meta.length, 10);
+  assert.equal(meta.length, 17);
   const pasado = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
   const casos = {
     'tipos-usuario': [{ nombre: 'Barista' }, { descripcion: 'Prepara bebidas' }, 'barista'],
@@ -109,12 +110,20 @@ test('CRUD completo y búsqueda en las 10 tablas', async () => {
     categorias: [{ nombre: 'Temporada CRUD' }, { descripcion: 'Invierno' }, 'temporada'],
     productos: [{ nombre: 'Ponche CRUD', categoria_id: 1, precio: 45 }, { precio: 50 }, 'ponche'],
     'metodos-pago': [{ nombre: 'Vales CRUD' }, { activo: false }, 'vales'],
-    mesas: [{ numero: 99, capacidad: 4, ubicacion: 'Terraza' }, { capacidad: 6 }, 'terraza'],
-    reservas: [{ cliente_nombre: 'Zoe CRUD', fecha: pasado(3), hora: '11:00', personas: 2, mesa_id: 2, estado: 'pendiente', origen: 'personal' }, { estado: 'confirmada' }, 'zoe'],
-    pedidos: [{ tipo: 'llevar', usuario_id: 2, estado: 'abierto', notas: 'pedido CRUD' }, { notas: 'pedido CRUD editado' }, 'editado'],
+    ubicaciones: [{ nombre: 'Jardín CRUD' }, { nombre: 'Jardín CRUD 2' }, 'jardín'],
+    mesas: [{ numero: 99, capacidad: 4, ubicacion_id: 2, estado_mesa_id: 1 }, { capacidad: 6 }, 'terraza'],
+    clientes: [{ nombre: 'Zoe CRUD', telefono: '5599990000' }, { telefono: '5599990001' }, '5599990001'],
+    'estados-mesa': [{ clave: 'limpieza', nombre: 'En limpieza' }, { nombre: 'En limpieza profunda' }, 'limpieza'],
+    'estados-reserva': [{ clave: 'no_asistio', nombre: 'No asistió' }, { nombre: 'No se presentó' }, 'no_asistio'],
+    'origenes-reserva': [{ clave: 'telefono', nombre: 'Por teléfono' }, { nombre: 'Llamada' }, 'telefono'],
+    'tipos-pedido': [{ clave: 'domicilio', nombre: 'A domicilio' }, { nombre: 'Envío' }, 'domicilio'],
+    'estados-pedido': [{ clave: 'en_cocina', nombre: 'En cocina' }, { nombre: 'Preparando' }, 'en_cocina'],
+    reservas: [{ cliente_id: '__CLIENTE__', fecha: pasado(3), hora: '11:00', personas: 2, mesa_id: 2, estado_reserva_id: 1, origen_reserva_id: 1 }, { estado_reserva_id: 2 }, 'zoe'],
+    pedidos: [{ tipo_pedido_id: 2, usuario_id: 2, estado_pedido_id: 1, notas: 'pedido CRUD' }, { notas: 'pedido CRUD editado' }, 'editado'],
   };
   const ids = {};
   for (const [clave, [nuevo, cambio, texto]] of Object.entries(casos)) {
+    if (nuevo.cliente_id === '__CLIENTE__') nuevo.cliente_id = ids.clientes;
     const c = await api(`/catalogos/${clave}`, { method: 'POST', body: nuevo });
     assert.equal(c.status, 201, `${clave}: ${JSON.stringify(c.data)}`);
     ids[clave] = c.data.id;
@@ -141,11 +150,43 @@ test('CRUD completo y búsqueda en las 10 tablas', async () => {
   assert.equal((await api(`/catalogos/pedidos/${ids.pedidos}`, { method: 'DELETE' })).status, 204);
   assert.equal((await api(`/catalogos/pagos/${g.data.id}`)).status, 404);
   // Reservas: se siguen validando los choques
-  const choque = await api('/catalogos/reservas', { method: 'POST', body: { ...casos.reservas[0], cliente_nombre: 'Otro', hora: '11:30' } });
+  const choque = await api('/catalogos/reservas', { method: 'POST', body: { ...casos.reservas[0], hora: '11:30' } });
   assert.equal(choque.status, 409);
   // Eliminar el resto (en orden inverso por las llaves foráneas)
-  for (const clave of ['reservas', 'mesas', 'metodos-pago', 'productos', 'categorias', 'usuarios', 'tipos-usuario']) {
+  for (const clave of ['reservas', 'clientes', 'mesas', 'ubicaciones', 'metodos-pago', 'productos', 'categorias', 'usuarios', 'tipos-usuario',
+    'estados-mesa', 'estados-reserva', 'origenes-reserva', 'tipos-pedido', 'estados-pedido']) {
     assert.equal((await api(`/catalogos/${clave}/${ids[clave]}`, { method: 'DELETE' })).status, 204, clave);
     assert.equal((await api(`/catalogos/${clave}/${ids[clave]}`)).status, 404);
   }
+});
+
+test('3FN: catálogos del sistema protegidos y datos derivados calculados', async () => {
+  await api('/login', { method: 'POST', body: { email: 'admin@garagecafe.mx', password: 'garage123' } });
+  // Una clave del sistema no se borra ni se cambia, pero su nombre sí se edita
+  const pagado = (await api('/catalogos/estados-pedido?pagina=1&q=pagado')).data.filas[0];
+  assert.equal((await api(`/catalogos/estados-pedido/${pagado.id}`, { method: 'DELETE' })).status, 409);
+  assert.equal((await api(`/catalogos/estados-pedido/${pagado.id}`, { method: 'PUT', body: { clave: 'cobrado' } })).status, 400);
+  assert.equal((await api(`/catalogos/estados-pedido/${pagado.id}`, { method: 'PUT', body: { nombre: 'Cobrado' } })).data.nombre, 'Cobrado');
+  // El nombre nuevo aparece en todos los pedidos pagados sin tocar la tabla pedido
+  const p = (await api('/catalogos/pedidos?pagina=1&q=cobrado')).data;
+  assert.ok(p.total > 0);
+  await api(`/catalogos/estados-pedido/${pagado.id}`, { method: 'PUT', body: { nombre: 'Pagado' } });
+  // El total no es una columna: se calcula de los renglones
+  const cols = Object.keys(await db('pedido').first());
+  assert.ok(!cols.includes('total') && !cols.includes('estado') && !cols.includes('tipo'));
+  assert.ok(!Object.keys(await db('detalle_pedido').first()).includes('subtotal'));
+  const ped = (await api('/catalogos/pedidos?pagina=1&limite=1')).data.filas[0];
+  const suma = (await db('detalle_pedido').where('pedido_id', ped.id)).reduce((s, d) => s + d.cantidad * Number(d.precio_unitario), 0);
+  assert.equal(ped.total, suma);
+  // Un cliente se guarda una vez: dos reservas con el mismo teléfono comparten cliente
+  const d = new Date(); d.setDate(d.getDate() + 5); const f = d.toISOString().slice(0, 10);
+  const r1 = await api('/reservas', { method: 'POST', body: { cliente_nombre: 'Rosa Núñez', cliente_telefono: '5544332211', fecha: f, hora: '09:00', personas: 2, mesa_id: 3 } });
+  const r2 = await api('/reservas', { method: 'POST', body: { cliente_nombre: 'Rosa Núñez', cliente_telefono: '5544332211', fecha: f, hora: '15:00', personas: 2, mesa_id: 3 } });
+  assert.equal(r1.status, 201); assert.equal(r2.status, 201);
+  assert.equal(r1.data.cliente_id, r2.data.cliente_id);
+  assert.equal((await db('cliente').where('telefono', '5544332211')).length, 1);
+  // «Ocupada» se deriva de los pedidos abiertos; no se puede asignar a mano
+  assert.equal((await api('/mesas/1/estado', { method: 'PATCH', body: { estado: 'ocupada' } })).status, 400);
+  const abiertos = (await api('/mesas/estado')).data.filter((m) => m.pedido_abierto);
+  assert.ok(abiertos.length > 0 && abiertos.every((m) => m.estado === 'ocupada'));
 });

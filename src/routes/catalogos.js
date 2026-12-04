@@ -3,6 +3,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { CATALOGOS, UNICOS } = require('../catalogos');
+const { SISTEMA } = require('../catalogos-sistema');
 const { ROLES } = require('../auth');
 const { asincrono, ErrorValidacion, diaISO } = require('../util');
 
@@ -84,8 +85,11 @@ async function validar(cat, cuerpo, creando, id) {
 // SELECT con las etiquetas de las llaves foráneas (campo__etiqueta)
 function consulta(cat) {
   const q = db(`${cat.tabla} as x`).select('x.*');
+  if (cat.calculados) q.select(cat.calculados('x'));
   cat.campos.filter((c) => c.tipo === 'ref').forEach((c, i) => {
     q.leftJoin(`${c.ref} as r${i}`, `r${i}.id`, `x.${c.campo}`).select(`r${i}.${c.etiqueta} as ${c.campo}__etiqueta`);
+    // Catálogos del sistema: también su clave (la interfaz la usa para el color del estado)
+    if (SISTEMA[c.ref]) q.select(`r${i}.clave as ${c.campo}__clave`);
   });
   return q;
 }
@@ -157,6 +161,7 @@ router.post('/:catalogo', cargarCatalogo, asincrono(async (req, res) => {
   const cat = req.cat;
   let fila = await validar(cat, req.body, true);
   if (cat.validar) fila = await cat.validar(fila, { creando: true });
+  for (const c of cat.campos) if (c.soloLectura) delete fila[c.campo];
   const id = await db.transaction(async (trx) => {
     const [r] = await trx(cat.tabla).insert(fila, ['id']);
     const nuevo = typeof r === 'object' ? r.id : r;
@@ -175,7 +180,7 @@ router.put('/:catalogo/:id', cargarCatalogo, asincrono(async (req, res) => {
   if (cat.validar) fila = await cat.validar({ ...limpiar(cat, { ...antes }), ...fila }, { creando: false, id });
   delete fila.id;
   if (!fila.password_hash) delete fila.password_hash;
-  for (const c of cat.campos) if (c.soloLectura && c.campo !== 'subtotal') delete fila[c.campo];
+  for (const c of cat.campos) if (c.soloLectura) delete fila[c.campo];
   if (cat.tabla === 'usuario' && Number(id) === req.session.usuario.id && fila.activo === false) {
     throw new ErrorValidacion('No puedes desactivar tu propio usuario');
   }

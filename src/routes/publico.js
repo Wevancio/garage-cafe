@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db');
 const reservas = require('./reservas');
+const { mesasConEstado } = require('../consultas');
 const { asincrono, ErrorValidacion, diaISO } = require('../util');
 
 const router = express.Router();
@@ -28,21 +29,11 @@ router.get('/carta', asincrono(async (req, res) => {
 
 // Mesas libres ahora (sin pedido abierto ni fuera de servicio), por zona
 router.get('/mesas', asincrono(async (req, res) => {
-  const [mesas, abiertos] = await Promise.all([
-    db('mesa').orderBy('numero'),
-    db('pedido').where('estado', 'abierto').whereNotNull('mesa_id').select('mesa_id'),
-  ]);
-  const ocupadas = new Set(abiertos.map((p) => p.mesa_id));
-  res.json(mesas.map((m) => ({ numero: m.numero, capacidad: m.capacidad, ubicacion: m.ubicacion,
-    libre: m.estado === 'disponible' && !ocupadas.has(m.id), fuera: m.estado === 'fuera_servicio' })));
+  res.json((await mesasConEstado()).map((m) => ({ numero: m.numero, capacidad: m.capacidad, ubicacion: m.ubicacion,
+    libre: m.estado === 'disponible', fuera: m.estado === 'fuera_servicio' })));
 }));
 
-async function mesasLibres(fecha, hora, personas) {
-  const mesas = await db('mesa').whereNot('estado', 'fuera_servicio').where('capacidad', '>=', personas)
-    .orderBy('capacidad').orderBy('numero');
-  const tomadas = await db('reserva').where('fecha', fecha).whereIn('estado', reservas.ACTIVAS);
-  return mesas.filter((m) => !tomadas.some((r) => r.mesa_id === m.id && Math.abs(reservas.aMin(r.hora) - reservas.aMin(hora)) < reservas.DURACION_MIN));
-}
+const mesasLibres = (...a) => reservas.mesasLibres(...a);
 
 router.get('/disponibilidad', asincrono(async (req, res) => {
   const { fecha, hora } = req.query; const personas = Number(req.query.personas || 2);
@@ -67,13 +58,15 @@ router.post('/reservas', limitar, asincrono(async (req, res) => {
   if (!libres.length) throw new ErrorValidacion('No hay mesa para ese horario. Prueba media hora antes o después.', 409);
   // Prefiere la zona pedida, si la hay
   const mesa = libres.find((m) => b.zona && m.ubicacion === b.zona) || libres[0];
-  const r = await reservas.validar({
-    mesa_id: mesa.id, cliente_nombre: b.cliente_nombre, cliente_telefono: telefono, fecha, hora: b.hora,
-    personas, estado: 'pendiente', notas: b.notas,
+  const r = await db.transaction(async (trx) => {
+    const fila = await reservas.validar({
+      mesa_id: mesa.id, cliente_nombre: b.cliente_nombre, cliente_telefono: telefono, fecha, hora: b.hora,
+      personas, estado: 'pendiente', origen: 'web', notas: b.notas,
+    }, null, trx);
+    const [x] = await trx('reserva').insert(fila, ['id']);
+    return { ...fila, id: typeof x === 'object' ? x.id : x };
   });
-  const [x] = await db('reserva').insert({ ...r, origen: 'web' }, ['id']);
-  const id = typeof x === 'object' ? x.id : x;
-  res.status(201).json({ folio: id, fecha: r.fecha, hora: r.hora, personas: r.personas, mesa: mesa.numero, zona: mesa.ubicacion, nombre: r.cliente_nombre });
+  res.status(201).json({ folio: r.id, fecha: r.fecha, hora: r.hora, personas: r.personas, mesa: mesa.numero, zona: mesa.ubicacion, nombre: String(b.cliente_nombre).trim() });
 }));
 
 module.exports = router;
